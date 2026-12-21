@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from cozy_modules.catalog import CatalogError, Module, dependency_order, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog
+from cozy_modules.catalog import CatalogError, Module, dependency_order, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog, validate_module
 
 
 ROOT = Path(__file__).parent / "fixtures"
@@ -52,6 +52,13 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(plan["safeToApply"])
         self.assertEqual([item["id"] for item in plan["changes"]], ["root-service", "backup-service"])
         self.assertIn("does not execute", plan["note"])
+
+    def test_enable_blocks_explicitly_disabled_dependency(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        profile = {"id": "blocked-enable", "modules": {"root-service": {"desired": "disabled"}, "backup-service": {"desired": "enabled"}}}
+        plan = profile_plan(modules, profile, "enable")
+        self.assertFalse(plan["safeToApply"])
+        self.assertIn("root-service", plan["blockers"][0])
 
     def test_disable_blocks_enabled_dependent(self) -> None:
         modules = validate_catalog(ROOT / "catalog")
@@ -105,11 +112,12 @@ class CatalogTests(unittest.TestCase):
                 "id": "bad-probe", "category": "test", "scope": "platform",
                 "activation": {"kind": "platform-package"}, "dependencies": [],
                 "description": "test", "source": {}, "verification": "test",
-                "statusProbe": {"resource": "secrets", "name": "never-read"},
+                "statusProbe": {"kind": "secret", "name": "never-read"},
             },
             path=Path("module.json"),
         )
         with patch("cozy_modules.catalog.subprocess.run") as run:
+            self.assertIn("statusProbe kind", validate_module(module.data, module.path)[0])
             result = kubectl_status({module.id: module})
         run.assert_not_called()
         self.assertEqual(result["modules"][module.id]["state"], "invalid-probe")
@@ -128,6 +136,19 @@ class CatalogTests(unittest.TestCase):
             run.return_value.stderr = "Error from server (Forbidden)"
             result = kubectl_status({module.id: module})
         self.assertEqual(result["modules"][module.id]["state"], "error")
+
+    def test_descriptive_status_probe_is_manual(self) -> None:
+        module = Module(
+            data={
+                "id": "manual", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-value"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"resources": ["Cilium ConfigMap"], "readyConditions": ["Hubble Relay Ready"]},
+            },
+            path=Path("module.json"),
+        )
+        self.assertEqual(validate_module(module.data, module.path), [])
+        self.assertEqual(kubectl_status({module.id: module})["modules"][module.id]["state"], "manual-probe")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,21 @@ ACTIVATION_KINDS = {
     "external",
 }
 SCOPES = {"platform", "tenant", "tenant-kubernetes", "external"}
-PROHIBITED_PROBE_TERMS = {"secret", "credential"}
+KUBERNETES_NAME = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+PROBE_KINDS = {
+    "backup-storage-location": "backupstoragelocations.velero.io",
+    "csi-driver": "csidrivers.storage.k8s.io",
+    "daemon-set": "daemonsets.apps",
+    "deployment": "deployments.apps",
+    "gateway": "gateways.gateway.networking.k8s.io",
+    "helm-release": "helmreleases.helm.toolkit.fluxcd.io",
+    "package": "packages.cozystack.io",
+    "service": "services",
+    "stateful-set": "statefulsets.apps",
+    "storage-class": "storageclasses.storage.k8s.io",
+    "tenant": "tenants.apps.cozystack.io",
+    "tenant-module": "tenantmodules.core.cozystack.io",
+}
 MODULE_DIRECTORIES = {
     "core",
     "storage",
@@ -92,6 +107,7 @@ def validate_module(data: dict[str, Any], path: Path) -> list[str]:
         errors.append(f"{path}: dependencies must be an array of module IDs")
     if not isinstance(data.get("source"), dict):
         errors.append(f"{path}: source must be an object")
+    errors.extend(_validate_status_probe(data.get("statusProbe"), path))
     verification = data.get("verification")
     if isinstance(verification, str) and verification:
         return errors
@@ -193,7 +209,7 @@ def profile_plan(
     targets = sorted(enabled if operation == "enable" else set(selected).difference(enabled))
     if operation == "enable":
         changes = dependency_order(modules, targets)
-        blockers: list[str] = []
+        blockers = _enable_blockers(modules, targets, set(selected).difference(enabled))
     else:
         changes = targets
         blockers = _disable_blockers(modules, targets, enabled)
@@ -229,6 +245,17 @@ def _disable_blockers(
         active = sorted(dependents.intersection(enabled).difference(targets_set))
         if active:
             blockers.append(f"{target} is required by enabled modules: {', '.join(active)}")
+    return blockers
+
+
+def _enable_blockers(
+    modules: dict[str, Module], targets: list[str], disabled: set[str]
+) -> list[str]:
+    blockers: list[str] = []
+    for target in targets:
+        blocked = sorted(set(dependency_order(modules, [target])).intersection(disabled))
+        if blocked:
+            blockers.append(f"{target} depends on modules explicitly disabled by this profile: {', '.join(blocked)}")
     return blockers
 
 
@@ -275,55 +302,102 @@ def kubectl_status(modules: dict[str, Module], kubeconfig: Path | None = None) -
     """Collect only explicitly declared Kubernetes objects and no Secrets."""
     observations: dict[str, Any] = {"modules": {}}
     for module_id, module in modules.items():
-        probe = _status_probe(module)
-        if not isinstance(probe, dict):
+        errors = _validate_status_probe(module.data.get("statusProbe"), module.path)
+        if errors:
+            observations["modules"][module_id] = {"state": "invalid-probe", "healthy": None, "evidence": errors}
+            continue
+        probes = _status_probes(module)
+        if probes is None:
             observations["modules"][module_id] = {"state": "unconfigured", "healthy": None}
             continue
-        resource = probe.get("resource")
-        name = probe.get("name")
-        if not isinstance(resource, str) or not isinstance(name, str):
-            observations["modules"][module_id] = {"state": "unconfigured", "healthy": None}
+        if not probes:
+            observations["modules"][module_id] = {"state": "manual-probe", "healthy": None}
             continue
-        if any(term in resource.lower() for term in PROHIBITED_PROBE_TERMS):
-            observations["modules"][module_id] = {"state": "invalid-probe", "healthy": None}
-            continue
-        command = ["kubectl"]
-        if kubeconfig:
-            command.extend(["--kubeconfig", str(kubeconfig)])
-        command.extend(["get", f"{resource}/{name}", "-o", "json"])
-        namespace = probe.get("namespace")
-        if isinstance(namespace, str):
-            command.extend(["-n", namespace])
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
-        if result.returncode:
-            message = result.stderr.strip()
-            if "(NotFound)" in message or "not found" in message.lower():
-                observations["modules"][module_id] = {"state": "not-found", "healthy": False}
-            else:
-                observations["modules"][module_id] = {"state": "error", "healthy": None, "evidence": message}
-            continue
-        resource_data = json.loads(result.stdout)
-        ready = next(
-            (
-                condition.get("status") == "True"
-                for condition in resource_data.get("status", {}).get("conditions", [])
-                if condition.get("type") == "Ready"
-            ),
-            None,
-        )
-        observations["modules"][module_id] = {"state": "present", "healthy": ready}
+        results = [_read_probe(probe, kubeconfig) for probe in probes]
+        failures = [result for result in results if result["state"] in {"error", "not-found"}]
+        observations["modules"][module_id] = {
+            "state": failures[0]["state"] if failures else "present",
+            "healthy": all(result["healthy"] is True for result in results),
+            "evidence": results,
+        }
     return observations
 
 
-def _status_probe(module: Module) -> dict[str, Any] | None:
+def _status_probes(module: Module) -> list[dict[str, Any]] | None:
     probe = module.data.get("statusProbe")
     if isinstance(probe, dict):
-        return probe
+        if isinstance(probe.get("resources"), list):
+            resources = probe["resources"]
+            if resources and all(isinstance(item, str) for item in resources):
+                return []
+            return resources
+        if isinstance(probe.get("kind"), str):
+            return [probe]
     activation = module.data["activation"]
     packages = activation.get("packages")
     if activation["kind"] == "platform-package" and isinstance(packages, list) and packages:
-        return {"resource": "packages.cozystack.io", "name": packages[0]}
+        return [{"kind": "package", "name": packages[0]}]
     package = activation.get("package")
     if activation["kind"] == "platform-package" and isinstance(package, str):
-        return {"resource": "packages.cozystack.io", "name": package}
+        return [{"kind": "package", "name": package}]
+    if activation["kind"] == "tenant-flag" and isinstance(activation.get("field"), str):
+        return [{"kind": "tenant", "namespace": "tenant-root", "name": "root", "field": activation["field"]}]
     return None
+
+
+def _read_probe(probe: dict[str, Any], kubeconfig: Path | None) -> dict[str, Any]:
+    command = ["kubectl"]
+    if kubeconfig:
+        command.extend(["--kubeconfig", str(kubeconfig)])
+    command.extend(["get", f"{PROBE_KINDS[probe['kind']]}/{probe['name']}", "-o", "json"])
+    if namespace := probe.get("namespace"):
+        command.extend(["-n", namespace])
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode:
+        message = result.stderr.strip()
+        if "(NotFound)" in message or "not found" in message.lower():
+            return {"state": "not-found", "healthy": False, "probe": probe}
+        return {"state": "error", "healthy": None, "evidence": message, "probe": probe}
+    resource_data = json.loads(result.stdout)
+    if field := probe.get("field"):
+        value = resource_data.get("spec", {}).get(field)
+        return {"state": "enabled" if value is True else "disabled", "healthy": value is True, "probe": probe}
+    condition = probe.get("condition", "Ready")
+    ready = next(
+        (item.get("status") == "True" for item in resource_data.get("status", {}).get("conditions", []) if item.get("type") == condition),
+        None,
+    )
+    return {"state": "present", "healthy": ready, "probe": probe}
+
+
+def _validate_status_probe(probe: Any, path: Path) -> list[str]:
+    if probe is None:
+        return []
+    if not isinstance(probe, dict):
+        return [f"{path}: statusProbe must be an object"]
+    resources = probe.get("resources")
+    if resources is not None:
+        if not isinstance(resources, list) or not resources:
+            return [f"{path}: statusProbe.resources must be a non-empty array"]
+        if all(isinstance(item, str) and item for item in resources):
+            conditions = probe.get("readyConditions")
+            if not isinstance(conditions, list) or not all(isinstance(item, str) and item for item in conditions):
+                return [f"{path}: descriptive statusProbe requires string readyConditions"]
+            return []
+        if not all(isinstance(item, dict) for item in resources):
+            return [f"{path}: statusProbe.resources must contain only strings or typed resource objects"]
+        return _validate_typed_probes(resources, path)
+    return _validate_typed_probes([probe], path)
+
+
+def _validate_typed_probes(probes: list[dict[str, Any]], path: Path) -> list[str]:
+    errors: list[str] = []
+    for probe in probes:
+        kind, name, namespace = probe.get("kind"), probe.get("name"), probe.get("namespace")
+        if kind not in PROBE_KINDS:
+            errors.append(f"{path}: statusProbe kind must be one of {', '.join(sorted(PROBE_KINDS))}")
+        if not isinstance(name, str) or not KUBERNETES_NAME.fullmatch(name):
+            errors.append(f"{path}: statusProbe name must be a Kubernetes name")
+        if namespace is not None and (not isinstance(namespace, str) or not KUBERNETES_NAME.fullmatch(namespace)):
+            errors.append(f"{path}: statusProbe namespace must be a Kubernetes name")
+    return errors
