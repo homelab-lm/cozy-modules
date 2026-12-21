@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "v1alpha1",
+  "id": "monitoring",
+  "category": "core",
+  "scope": "tenant",
+  "activation": {
+    "kind": "tenant-flag",
+    "field": "monitoring",
+    "resource": "apps.cozystack.io/v1alpha1 Tenant",
+    "default": false
+  },
+  "dependencies": [],
+  "description": "Provides tenant-scoped metrics, logs, alerting and Grafana integration.",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/operations/services/monitoring/",
+    "version": "1.8.0"
+  },
+  "verification": {
+    "readiness": "The tenant monitoring and monitoring-system HelmReleases report Ready.",
+    "functional": "A tenant user can read one pod metric and one application log within the tenant scope.",
+    "evidence": [
+      "kubectl -n tenant-root get helmrelease monitoring monitoring-system",
+      "kubectl top pod -n <tenant-namespace>",
+      "Use the Cozystack Console Logs and Metrics tabs with a tenant credential."
+    ]
+  },
+  "safety": {
+    "changeWindow": true,
+    "rollback": "Restore the previous Tenant monitoring value after confirming the platform monitoring root setting remains aligned.",
+    "notes": "Do not disable root monitoring while platform metrics, logs or tracing still depend on it."
+  }
+}

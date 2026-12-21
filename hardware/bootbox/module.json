@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "v1alpha1",
+  "id": "bootbox",
+  "category": "hardware",
+  "scope": "platform",
+  "activation": {
+    "kind": "platform-package",
+    "packages": [
+      "cozystack.bootbox"
+    ],
+    "default": false
+  },
+  "dependencies": [],
+  "description": "Provides controlled DHCP, iPXE and Talos boot configuration for approved physical machine enrollment.",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/operations/services/bootbox/",
+    "version": "1.8.0",
+    "package": "cozystack.bootbox"
+  },
+  "statusProbe": {
+    "resources": [
+      {
+        "kind": "helm-release",
+        "namespace": "cozy-bootbox",
+        "name": "bootbox",
+        "condition": "Ready"
+      }
+    ]
+  },
+  "verification": {
+    "readiness": "The BootBox package and HelmRelease report Ready after an approved platform change.",
+    "functional": "A single approved test machine receives only its reserved lease and expected UEFI boot configuration on the isolated provisioning network.",
+    "evidence": [
+      "cozypkg list --installed --components",
+      "kubectl -n cozy-bootbox get helmrelease bootbox",
+      "Record the machine serial, MAC address, lease address and boot outcome in private evidence."
+    ]
+  },
+  "safety": {
+    "changeWindow": true,
+    "rollback": "Disable the approved test machine entry and restore the previous provisioning network configuration before testing another machine.",
+    "notes": "Do not expose BootBox DHCP on a shared office, home or production VLAN."
+  }
+}
