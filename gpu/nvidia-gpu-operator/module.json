@@ -1,0 +1,14 @@
+{
+  "id": "nvidia-gpu-operator",
+  "category": "gpu",
+  "scope": "platform",
+  "activation": {
+    "kind": "platform-package",
+    "packages": ["cozystack.gpu-operator"],
+    "variants": ["default", "vgpu", "container"]
+  },
+  "dependencies": ["cozystack-baremetal"],
+  "description": "Advertises local NVIDIA GPUs to the selected Cozystack execution path.",
+  "source": "https://cozystack.io/docs/v1.8/guides/gpu/",
+  "verification": "Verify allocatable device resources and run CUDA in the selected VM or container path."
+}

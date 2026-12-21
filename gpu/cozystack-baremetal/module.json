@@ -1,0 +1,14 @@
+{
+  "id": "cozystack-baremetal",
+  "category": "gpu-provider",
+  "scope": "platform",
+  "activation": {
+    "kind": "platform-value",
+    "field": "bundles.iaas.gpuOperatorVariant",
+    "requiresDedicatedHardware": true
+  },
+  "dependencies": [],
+  "description": "Prepares dedicated GPU hardware for a single Cozystack GPU ownership mode.",
+  "source": "https://cozystack.io/docs/v1.8/guides/gpu/",
+  "verification": "Inventory PCI devices and IOMMU groups, then prove the selected GPU ownership and workload path."
+}

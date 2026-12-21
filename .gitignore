@@ -6,4 +6,5 @@ __pycache__/
 *.key
 *.kubeconfig
 evidence/private/
+gpu/evidence/private/
 .DS_Store
