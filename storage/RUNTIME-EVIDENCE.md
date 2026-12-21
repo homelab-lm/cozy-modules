@@ -36,4 +36,6 @@ An isolated NFS fixture was removed after testing. It established two requiremen
 
 An Ubuntu VM export remains deferred. The existing VM recipe is designed for guest services and does not establish a tested NFS route reachable from CSI host contexts without selecting an external network design. Creating a disposable guest before that routing contract exists would not prove the NFS CSI path.
 
+On 2026-12-21 the R640 check found VM ID `9199` unused, approximately 650 GiB free on `cozy-vlab-nvme`, and no response or ARP entry for the candidate VLAN 91 addresses `.182`, `.183`, `.184`, `.187`, `.188`, or `.189`. The host did not have a cached official Ubuntu cloud image. The VM trial was intentionally not created because the agreed bounded test requires a verified cached source image rather than downloading an unverified image during a storage test.
+
 No production NFS export, workload, disk, or existing volume was changed.
