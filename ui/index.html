@@ -93,6 +93,9 @@ function render() {
       const color = health === true ? 'ready' : health === false ? 'warn' : '';
       heading.append(node('h3', module.id), node('span', status, 'tag ' + color));
       card.append(heading, node('span', module.scope, 'scope'), node('p', module.description));
+      if (module.testResult) {
+        card.append(node('strong', module.testResult.result), node('span', module.testResult.summary, 'scope'));
+      }
       const actions = node('div', null, 'row');
       for (const operation of ['enable', 'disable']) {
         const button = node('button', operation === 'enable' ? 'Enable plan' : 'Disable plan');

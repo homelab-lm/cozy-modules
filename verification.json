@@ -1,0 +1,27 @@
+{
+  "asOf": "2026-12-21",
+  "modules": {
+    "bootbox": {"result": "Hardware pending", "summary": "Official package recipe and machine metadata validated. Physical PXE test is deferred."},
+    "computeplane": {"result": "Functional", "summary": "Created workers, ran a disposable workload, removed its namespace and verified system-worker convergence."},
+    "cozystack-baremetal": {"result": "Hardware pending", "summary": "Physical GPU host and management-cluster GPU mode are required."},
+    "etcd": {"result": "Functional", "summary": "Three healthy members; TLS-authenticated put, get, delete and absent-key check passed."},
+    "gateway": {"result": "Root route functional", "summary": "Root Gateway was Programmed; a disposable HTTPS route returned the expected response. Child attachment remains a separate configuration check."},
+    "hami": {"result": "Hardware pending", "summary": "Requires a GPU-backed tenant Kubernetes worker and real fractional allocation tests."},
+    "hubble": {"result": "Flow metrics verified", "summary": "Relay and UI available; TLS peers connected to all 11 nodes and live forwarded/dropped flow metrics were returned. Isolated policy testing is separate."},
+    "ingress": {"result": "Functional", "summary": "Existing platform HTTPS routes remain reachable."},
+    "keda": {"result": "Functional", "summary": "A real RabbitMQ event scaled a worker from zero to one and back to zero."},
+    "keycloak": {"result": "Pending", "summary": "Native package and OIDC identity/RBAC verification are in progress."},
+    "knative": {"result": "Functional", "summary": "A disposable service returned the expected HTTP response through Kourier and reached zero desired replicas after its idle window."},
+    "kserve": {"result": "CPU functional", "summary": "A namespaced sklearn runtime returned Iris predictions [1,1]. GPU inference requires hardware."},
+    "monitoring": {"result": "Functional", "summary": "Existing Grafana and cluster metrics are reachable; the monitoring stack remains active."},
+    "nfs-csi": {"result": "Runtime pending", "summary": "Official driver is Ready. The RWX test needs an NFS export reachable from CSI nodes."},
+    "nvidia-gpu-operator": {"result": "Hardware pending", "summary": "No GPU resources are allocatable in the Dell VM laboratory."},
+    "opentelemetry": {"result": "Root tracing functional", "summary": "OTLP/HTTP traces were received and sampled spans queried from VictoriaTraces. Child-tenant isolation is still being verified."},
+    "proxmox": {"result": "Hardware pending", "summary": "Requires a GPU host and VM PCI passthrough or scoped CT device access."},
+    "runpod": {"result": "GPU functional", "summary": "An RTX 4090 ran a PyTorch CUDA forward pass through a provider HTTPS endpoint. Rental was terminated."},
+    "seaweedfs": {"result": "Functional", "summary": "An isolated S3 bucket passed put, list, get and delete; endpoint TLS was verified with the development CA."},
+    "ubuntu": {"result": "Hardware pending", "summary": "Requires an Ubuntu GPU host with matching drivers and container runtime."},
+    "vast-ai": {"result": "Lifecycle functional", "summary": "GPU instance creation/removal passed. Runtime attempts failed to establish inference; final verified offers disappeared before purchase. No active test rental remains."},
+    "velero": {"result": "Restore verified", "summary": "CSI backup restored data into a new LINSTOR volume and the payload checksum matched. Dedicated backup location remains configured."}
+  }
+}

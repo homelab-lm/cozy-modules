@@ -4,6 +4,8 @@ Infrastructure lifecycle management for Cozystack 1.8.0. The project reuses the 
 
 See [the execution plan](EXECUTION-PLAN.md) for scope, dependencies, and verification gates.
 
+The administrator manager is published independently from application Marketplace cards. It displays native and external module state, reads the current cluster through scoped RBAC, and provides a reviewed change preview. See [release instructions](docs/RELEASE.md), [candidate runtime evidence](docs/RELEASE-EVIDENCE.md), and the [functional verification matrix](verification.json). Use the private administrator port forward rather than an anonymous public endpoint.
+
 ## Local checks
 
 The module manager is a Python standard-library CLI. It plans changes and

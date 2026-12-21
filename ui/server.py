@@ -66,7 +66,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/modules":
                 modules = self.server.modules
                 observed = {m["id"]: m for m in status_report(modules, kubectl_status(modules))}
-                self._send([dict(m.data, observed=observed[m.id]) for m in modules.values()])
+                evidence = getattr(self.server, "evidence", {})
+                self._send([dict(m.data, observed=observed[m.id], testResult=evidence.get(m.id)) for m in modules.values()])
             else:
                 self._send({"error": "Not found"}, 404)
         except (CatalogError, RuntimeError, OSError):
@@ -122,6 +123,8 @@ def main():
     server = ThreadingHTTPServer((address, port), Handler)
     server.password = password
     server.modules = validate_catalog(ROOT)
+    evidence_file = ROOT / "verification.json"
+    server.evidence = json.loads(evidence_file.read_text()).get("modules", {}) if evidence_file.is_file() else {}
     server.serve_forever()
 
 

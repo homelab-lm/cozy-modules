@@ -32,6 +32,8 @@ def stage(destination):
         target = bundle / source.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
+    if (ROOT / "verification.json").is_file():
+        shutil.copy2(ROOT / "verification.json", bundle / "verification.json")
     return destination
 
 
