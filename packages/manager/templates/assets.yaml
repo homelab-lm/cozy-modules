@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cozy-modules-assets
+data:
+{{- range $path, $_ := .Files.Glob "bundle/**" }}
+  {{ $path | trimPrefix "bundle/" | replace "/" "__" }}: |-
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}

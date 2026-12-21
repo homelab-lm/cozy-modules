@@ -1,0 +1,95 @@
+"""Private administrator UI, backed by the validated module inventory."""
+
+import base64
+import hmac
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from cozy_modules.catalog import CatalogError, kubectl_status, profile_plan, status_report, validate_catalog
+from ui.operations import apply_change, prepare_change
+
+
+ROOT = Path(os.environ.get("COZY_MODULES_ROOT", Path(__file__).resolve().parents[1]))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _auth(self):
+        expected = "Basic " + base64.b64encode(("admin:" + self.server.password).encode()).decode()
+        if hmac.compare_digest(self.headers.get("Authorization", ""), expected):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Cozy Modules"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
+    def _send(self, payload, status=200, content_type="application/json"):
+        body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/health":
+            self._send({"status": "ok"})
+            return
+        if not self._auth():
+            return
+        try:
+            if self.path == "/":
+                self._send((ROOT / "ui" / "index.html").read_bytes(), content_type="text/html; charset=utf-8")
+            elif self.path == "/api/modules":
+                modules = self.server.modules
+                observed = {m["id"]: m for m in status_report(modules, kubectl_status(modules))}
+                self._send([dict(m.data, observed=observed[m.id]) for m in modules.values()])
+            else:
+                self._send({"error": "Not found"}, 404)
+        except (CatalogError, RuntimeError, OSError):
+            self._send({"error": "Unable to read module status"}, 503)
+
+    def do_POST(self):
+        if not self._auth():
+            return
+        if self.headers.get("X-Cozy-Action") != "admin" or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            self._send({"error": "Invalid administrative request"}, 403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 4096:
+                raise ValueError("Invalid request size")
+            data = json.loads(self.rfile.read(size))
+            module = self.server.modules[data["module"]]
+            operation = data["operation"]
+            if self.path == "/api/plan":
+                profile = {"id": "admin", "modules": {module.id: {"desired": "enabled" if operation == "enable" else "disabled"}}}
+                plan = profile_plan(self.server.modules, profile, operation)
+                self._send({"plan": plan, "change": prepare_change(module, operation)})
+            elif self.path == "/api/apply":
+                self._send(apply_change(module, operation, data["revision"]))
+            else:
+                self._send({"error": "Not found"}, 404)
+        except (KeyError, TypeError, ValueError, CatalogError) as error:
+            self._send({"error": str(error)}, 400)
+        except (RuntimeError, OSError):
+            self._send({"error": "The requested change could not be completed"}, 503)
+
+
+def main():
+    password = os.environ.get("COZY_MODULES_PASSWORD", "")
+    if len(password) < 24:
+        raise SystemExit("COZY_MODULES_PASSWORD must contain at least 24 characters")
+    server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
+    server.password = password
+    server.modules = validate_catalog(ROOT)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

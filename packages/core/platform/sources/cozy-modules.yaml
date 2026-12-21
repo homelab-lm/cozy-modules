@@ -1,0 +1,19 @@
+apiVersion: cozystack.io/v1alpha1
+kind: PackageSource
+metadata:
+  name: homelab.cozy-modules
+spec:
+  sourceRef:
+    kind: OCIRepository
+    name: cozy-modules-packages
+    namespace: cozy-system
+    path: /
+  variants:
+    - name: default
+      components:
+        - name: manager
+          path: manager
+          install:
+            namespace: cozy-modules-system
+            releaseName: manager
+            privileged: true
