@@ -1,0 +1,17 @@
+apiVersion: apps.cozystack.io/v1alpha1
+kind: Tenant
+metadata:
+  name: nativecentral
+  namespace: tenant-root
+  labels:
+    app.kubernetes.io/part-of: cozy-modules
+spec:
+  monitoring: true
+  tracingCentral: true
+  resourceQuotas:
+    cpu: "64"
+    memory: "96Gi"
+    storage: "200Gi"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+  schedulingClass: compute-general

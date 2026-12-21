@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: native-central-other-deny
+  namespace: tenant-nativeother
+  labels:
+    app.kubernetes.io/part-of: cozy-modules
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: query
+          image: curlimages/curl:8.12.1
+          command: ["sh", "-c"]
+          args:
+            - "status=$(curl --silent --show-error --max-time 5 --output /tmp/result --write-out '%{http_code}' http://vmauth-traces-central.tenant-root.svc.cozy.local:8427/select/jaeger/api/services || true); test \"$status\" != 200; printf 'denied-status=%s\\n' \"$status\""
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsUser: 1000
