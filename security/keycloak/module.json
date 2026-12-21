@@ -16,8 +16,11 @@
     "packageSources": ["cozystack.keycloak", "cozystack.keycloak-operator"]
   },
   "statusProbe": {
-    "resources": ["keycloak Deployment", "OIDC discovery document", "Dashboard OAuth client"],
-    "readyConditions": ["Deployment Available", "issuer discovery HTTP 200", "test user login succeeds"]
+    "resources": [
+      {"kind": "helm-release", "namespace": "cozy-keycloak", "name": "keycloak"},
+      {"kind": "helm-release", "namespace": "cozy-keycloak", "name": "keycloak-configure"},
+      {"kind": "deployment", "namespace": "cozy-keycloak", "name": "keycloak-operator"}
+    ]
   },
   "disableMode": "destructive-uninstall-review",
   "verification": "Sign in through the external issuer with a disposable view user and a tenant admin user, verify allowed and denied paths, then preserve emergency token access until rollback is proven.",

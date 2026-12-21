@@ -80,13 +80,23 @@ def find_one(base_url: str, path: str, token: str, host: str, key: str, value: s
     return next((item for item in items if item.get(key) == value), None)
 
 
+def private_value(path: Path, description: str) -> str:
+    if stat.S_IMODE(path.stat().st_mode) not in {0o400, 0o600}:
+        raise ProvisionError(f"The local {description} file must have mode 400 or 600")
+    value = path.read_text(encoding="utf-8").strip()
+    if not value:
+        raise ProvisionError(f"The local {description} file is empty")
+    return value
+
+
 def provision(base_url: str, host: str, kubeconfig: Path, password_file: Path,
-              reset_existing: bool) -> dict[str, bool]:
-    if stat.S_IMODE(password_file.stat().st_mode) not in {0o400, 0o600}:
-        raise ProvisionError("The local password file must have mode 400 or 600")
-    password = password_file.read_text(encoding="utf-8").strip()
+              reset_existing: bool, email_file: Path) -> dict[str, bool]:
+    password = private_value(password_file, "password")
     if len(password) < 24:
         raise ProvisionError("The local password file must contain a strong password")
+    email = private_value(email_file, "email")
+    if "@" not in email or len(email) > 254:
+        raise ProvisionError("The local email file is invalid")
     token = admin_token(base_url, host, kubeconfig)
     request(base_url, f"/admin/realms/{REALM}", host=host, token=token)
     group = find_one(base_url, f"/admin/realms/{REALM}/groups?search={GROUP}", token, host, "name", GROUP)
@@ -100,7 +110,14 @@ def provision(base_url: str, host: str, kubeconfig: Path, password_file: Path,
             f"/admin/realms/{REALM}/users",
             host=host,
             token=token,
-            body={"username": USERNAME, "enabled": True, "emailVerified": True},
+            body={
+                "username": USERNAME,
+                "enabled": True,
+                "firstName": "Miguel",
+                "lastName": "Lomeli",
+                "email": email,
+                "emailVerified": True,
+            },
             method="POST",
         )
         location = headers.get("Location", "")
@@ -111,6 +128,22 @@ def provision(base_url: str, host: str, kubeconfig: Path, password_file: Path,
         user_id = user.get("id")
         if not isinstance(user_id, str):
             raise ProvisionError("Existing user has no Keycloak ID")
+    _, user_record, _ = request(base_url, f"/admin/realms/{REALM}/users/{user_id}", host=host, token=token)
+    user_record.update({
+        "firstName": "Miguel",
+        "lastName": "Lomeli",
+        "email": email,
+        "emailVerified": True,
+        "requiredActions": [action for action in user_record.get("requiredActions", []) if action != "UPDATE_PROFILE"],
+    })
+    request(
+        base_url,
+        f"/admin/realms/{REALM}/users/{user_id}",
+        host=host,
+        token=token,
+        body=user_record,
+        method="PUT",
+    )
     if created or reset_existing:
         request(
             base_url,
@@ -131,7 +164,20 @@ def provision(base_url: str, host: str, kubeconfig: Path, password_file: Path,
         )
     _, groups, _ = request(base_url, f"/admin/realms/{REALM}/users/{user_id}/groups", host=host, token=token)
     member = any(item.get("id") == group["id"] for item in groups)
-    return {"created": created, "groupMembershipVerified": member, "passwordSet": created or reset_existing}
+    _, user_record, _ = request(base_url, f"/admin/realms/{REALM}/users/{user_id}", host=host, token=token)
+    profile_verified = (
+        user_record.get("firstName") == "Miguel"
+        and user_record.get("lastName") == "Lomeli"
+        and user_record.get("email") == email
+        and user_record.get("emailVerified") is True
+        and "UPDATE_PROFILE" not in user_record.get("requiredActions", [])
+    )
+    return {
+        "created": created,
+        "groupMembershipVerified": member,
+        "passwordSet": created or reset_existing,
+        "profileVerified": profile_verified,
+    }
 
 
 def main() -> int:
@@ -140,11 +186,19 @@ def main() -> int:
     parser.add_argument("--host", required=True)
     parser.add_argument("--kubeconfig", type=Path, required=True)
     parser.add_argument("--password-file", type=Path, required=True)
+    parser.add_argument("--email-file", type=Path, required=True)
     parser.add_argument("--reset-existing-password", action="store_true")
     args = parser.parse_args()
     try:
         base_url = local_base_url(args.base_url)
-        result = provision(base_url, args.host, args.kubeconfig, args.password_file, args.reset_existing_password)
+        result = provision(
+            base_url,
+            args.host,
+            args.kubeconfig,
+            args.password_file,
+            args.reset_existing_password,
+            args.email_file,
+        )
     except ProvisionError as error:
         print(str(error))
         return 2
