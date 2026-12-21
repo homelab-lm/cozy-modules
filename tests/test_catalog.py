@@ -17,6 +17,31 @@ class CatalogTests(unittest.TestCase):
         modules = validate_catalog(ROOT / "catalog", ROOT / "laboratory.json")
         self.assertEqual(set(modules), {"root-service", "backup-service"})
 
+    def test_structured_verification_is_accepted(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "core" / "sample"
+            target.mkdir(parents=True)
+            (target / "module.json").write_text(json.dumps({
+                "id": "structured", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": [],
+                "description": "test", "source": {},
+                "verification": {"readiness": "Package Ready", "functional": "Smoke test"},
+            }))
+            self.assertIn("structured", validate_catalog(root))
+
+    def test_root_catalog_ignores_test_fixtures(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture = root / "tests" / "fixtures" / "core" / "sample"
+            fixture.mkdir(parents=True)
+            (fixture / "module.json").write_text(json.dumps({
+                "id": "fixture", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+            }))
+            self.assertEqual(validate_catalog(root), {})
+
     def test_dependency_order_places_dependency_first(self) -> None:
         modules = validate_catalog(ROOT / "catalog")
         self.assertEqual(dependency_order(modules, ["backup-service"]), ["root-service", "backup-service"])
@@ -49,7 +74,8 @@ class CatalogTests(unittest.TestCase):
 
     def test_unknown_dependency_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "module.json"
+            path = Path(directory) / "core" / "bad" / "module.json"
+            path.parent.mkdir(parents=True)
             path.write_text(json.dumps({
                 "id": "bad", "category": "test", "scope": "platform",
                 "activation": {"kind": "platform-package"}, "dependencies": ["missing"],
@@ -62,8 +88,8 @@ class CatalogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for module_id, dependency in (("first", "second"), ("second", "first")):
-                target = root / module_id
-                target.mkdir()
+                target = root / "core" / module_id
+                target.mkdir(parents=True)
                 (target / "module.json").write_text(json.dumps({
                     "id": module_id, "category": "test", "scope": "platform",
                     "activation": {"kind": "platform-package"}, "dependencies": [dependency],

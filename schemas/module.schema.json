@@ -18,7 +18,20 @@
     "dependencies": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "description": {"type": "string", "minLength": 1},
     "source": {"type": "object"},
-    "verification": {"type": "string", "minLength": 1},
+    "verification": {
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {
+          "type": "object",
+          "required": ["readiness", "functional"],
+          "properties": {
+            "readiness": {"type": "string", "minLength": 1},
+            "functional": {"type": "string", "minLength": 1},
+            "evidence": {"type": "string"}
+          }
+        }
+      ]
+    },
     "statusProbe": {"type": "object"}
   }
 }

@@ -20,6 +20,16 @@ ACTIVATION_KINDS = {
 }
 SCOPES = {"platform", "tenant", "tenant-kubernetes", "external"}
 PROHIBITED_PROBE_TERMS = {"secret", "credential"}
+MODULE_DIRECTORIES = {
+    "core",
+    "storage",
+    "networking",
+    "security",
+    "observability",
+    "serverless",
+    "hardware",
+    "gpu",
+}
 REQUIRED_FIELDS = {
     "id",
     "category",
@@ -82,23 +92,34 @@ def validate_module(data: dict[str, Any], path: Path) -> list[str]:
         errors.append(f"{path}: dependencies must be an array of module IDs")
     if not isinstance(data.get("source"), dict):
         errors.append(f"{path}: source must be an object")
-    if not isinstance(data.get("verification"), str) or not data.get("verification"):
-        errors.append(f"{path}: verification must be a non-empty string")
+    verification = data.get("verification")
+    if isinstance(verification, str) and verification:
+        return errors
+    if isinstance(verification, dict) and all(
+        isinstance(verification.get(field), str) and verification[field]
+        for field in ("readiness", "functional")
+    ):
+        return errors
+    errors.append(f"{path}: verification must be a non-empty string or readiness/functional object")
     return errors
 
 
 def load_catalog(root: Path) -> dict[str, Module]:
     modules: dict[str, Module] = {}
     errors: list[str] = []
-    for path in sorted(root.rglob("module.json")):
-        data = read_json(path)
-        errors.extend(validate_module(data, path))
-        module_id = data.get("id")
-        if isinstance(module_id, str):
-            if module_id in modules:
-                errors.append(f"{path}: duplicate module ID {module_id}")
-            else:
-                modules[module_id] = Module(data=data, path=path)
+    for directory in sorted(MODULE_DIRECTORIES):
+        module_root = root / directory
+        if not module_root.is_dir():
+            continue
+        for path in sorted(module_root.rglob("module.json")):
+            data = read_json(path)
+            errors.extend(validate_module(data, path))
+            module_id = data.get("id")
+            if isinstance(module_id, str):
+                if module_id in modules:
+                    errors.append(f"{path}: duplicate module ID {module_id}")
+                else:
+                    modules[module_id] = Module(data=data, path=path)
     if errors:
         raise CatalogError("\n".join(errors))
     return modules
