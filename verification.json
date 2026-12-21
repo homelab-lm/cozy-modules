@@ -11,7 +11,7 @@
     "ingress": {"result": "Functional", "summary": "Existing platform HTTPS routes remain reachable."},
     "keda": {"result": "Functional", "summary": "A real RabbitMQ event scaled a worker from zero to one and back to zero."},
     "keycloak": {"result": "Pending", "summary": "Native package and OIDC identity/RBAC verification are in progress."},
-    "knative": {"result": "Functional, scaling pending", "summary": "A disposable Knative service returned the expected HTTP response through Kourier; idle scale-down validation is pending."},
+    "knative": {"result": "Functional", "summary": "A disposable service returned the expected HTTP response through Kourier and reached zero desired replicas after its idle window."},
     "kserve": {"result": "CPU functional", "summary": "A namespaced sklearn runtime returned Iris predictions [1,1]. GPU inference requires hardware."},
     "monitoring": {"result": "Functional", "summary": "Existing Grafana and cluster metrics are reachable; the monitoring stack remains active."},
     "nfs-csi": {"result": "Runtime pending", "summary": "Official driver is Ready. The RWX test needs an NFS export reachable from CSI nodes."},
