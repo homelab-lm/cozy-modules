@@ -28,12 +28,14 @@ resource quotas were preserved.
 - The `etcd` EtcdCluster reported `Available=True` and `Degraded=False`.
 - Three etcd member pods were Running and Ready.
 - Three 4 GiB LINSTOR-backed member PVCs were Bound.
+- A disposable key completed an authenticated etcdctl put, get, and delete
+  cycle through the in-cluster TLS client service. The key was absent after the
+  delete check.
 
-The HelmRelease later reported `Ready=False` because its monitoring scrape
-dependency, `cozy-victoria-metrics-operator/victoria-metrics-operator`, was
-waiting for a concurrent Cilium reconciliation. This is a dependency status,
-not evidence of an unhealthy etcd quorum. Do not mark the release fully
-accepted until Cilium and the Victoria Metrics Operator return Ready.
+During the concurrent Cilium reconciliation, the HelmRelease temporarily
+reported `Ready=False` because its monitoring scrape dependency was waiting for
+the Victoria Metrics Operator. Cilium, the dependency chain, and the Etcd
+HelmRelease later returned Ready.
 
 ## ComputePlane
 
@@ -54,14 +56,14 @@ accepted until Cilium and the Victoria Metrics Operator return Ready.
 5. Observed `readiness-test` reach one Ready and Available replica.
 6. Deleted the test namespace and confirmed it no longer existed.
 
-The autoscaler had requested a second worker during the transient rollout.
-Its scale-down is controller-owned and must be observed before treating the
-post-test capacity baseline as stable.
+The autoscaler requested additional workers while the test deployment rolled
+out. The test namespace is gone. At the final observation, two workers were
+Ready and a third worker was still converging its Cilium and CSI DaemonSets.
+Its scale-down remains controller-owned and must be observed before treating
+the post-test capacity baseline as stable.
 
 ## Remaining gates
 
-- Wait for the concurrent Cilium change and its Victoria Metrics dependency to
-  return Ready before accepting the Etcd HelmRelease.
 - Observe ComputePlane autoscaler convergence after deletion of the test
   namespace.
 - Do not expose the internal ComputePlane admin kubeconfig or its API service.
