@@ -1,0 +1,20 @@
+{
+  "id": "hubble",
+  "category": "networking",
+  "scope": "platform",
+  "activation": {
+    "kind": "platform-value",
+    "fields": ["cilium.hubble.enabled", "cilium.hubble.relay.enabled", "cilium.hubble.ui.enabled", "cilium.hubble.metrics.enabled"]
+  },
+  "dependencies": ["monitoring"],
+  "description": "Collects Cilium flow, DNS, drop, TCP, and HTTP observability for platform networking.",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1.8/networking/hubble/",
+    "packageSources": ["cozystack.networking"]
+  },
+  "disableMode": "reversible-config",
+  "verification": "Generate allowed and denied traffic in an isolated namespace, then confirm the Hubble UI, Relay, Grafana dashboards, and selected metrics show the expected flows.",
+  "risk": "Flow visibility can expose metadata about service communication. Metrics labels and retention require an explicit privacy review.",
+  "testTier": "runtime"
+}

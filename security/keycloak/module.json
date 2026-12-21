@@ -1,0 +1,21 @@
+{
+  "id": "keycloak",
+  "category": "security",
+  "scope": "platform",
+  "activation": {
+    "kind": "platform-package",
+    "packages": ["cozystack.keycloak", "cozystack.keycloak-operator"],
+    "platformValues": ["authentication.oidc.enabled", "authentication.oidc.realmName"]
+  },
+  "dependencies": ["ingress", "monitoring"],
+  "description": "Provides OIDC authentication and tenant-aware roles for the Cozystack dashboard, Kubernetes API, and supported platform services.",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1.8/operations/oidc/enable_oidc/",
+    "packageSources": ["cozystack.keycloak", "cozystack.keycloak-operator"]
+  },
+  "disableMode": "destructive-uninstall-review",
+  "verification": "Sign in through the external issuer with a disposable view user and a tenant admin user, verify allowed and denied paths, then preserve emergency token access until rollback is proven.",
+  "risk": "OIDC changes interactive authentication for dashboard and API clients. DNS, TLS, redirect URIs, group mappings, and an emergency administrator path must be reviewed together.",
+  "testTier": "runtime"
+}

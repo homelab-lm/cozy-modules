@@ -1,0 +1,21 @@
+{
+  "id": "gateway",
+  "category": "networking",
+  "scope": "tenant",
+  "activation": {
+    "kind": "tenant-flag",
+    "field": "gateway",
+    "platformValues": ["gateway.enabled", "gateway.tenantSelectableClasses"]
+  },
+  "dependencies": ["ingress", "monitoring"],
+  "description": "Provides an optional, per-tenant Gateway API endpoint with its own route, certificate, and load balancer address.",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1.8/networking/gateway-api/",
+    "packageSources": ["cozystack.gateway-api-crds", "cozystack.gateway-application"]
+  },
+  "disableMode": "destructive-uninstall-review",
+  "verification": "Create an isolated tenant route, verify the HTTPS response and certificate, then verify an unrelated inherited ingress route remains reachable.",
+  "risk": "Gateway activation changes shared route and certificate behavior. Existing ingress traffic is not migrated automatically.",
+  "testTier": "runtime"
+}
