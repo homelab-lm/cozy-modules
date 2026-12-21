@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: native-central-trace-query
+  namespace: tenant-nativecentral
+  labels:
+    app: grafana
+    app.kubernetes.io/part-of: cozy-modules
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: query
+          image: curlimages/curl:8.12.1
+          command: ["sh", "-c"]
+          args:
+            - "curl --silent --show-error --fail --user \"$TRACES_USERNAME:$TRACES_PASSWORD\" http://vmauth-traces-central.tenant-root.svc.cozy.local:8427/select/jaeger/api/services"
+          env:
+            - name: TRACES_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: traces-central-reader-credentials
+                  key: username
+            - name: TRACES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: traces-central-reader-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsUser: 1000
