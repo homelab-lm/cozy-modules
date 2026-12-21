@@ -58,6 +58,8 @@ spec:
           env:
             - name: PATH
               value: /tools:/usr/local/bin:/usr/bin:/bin
+            - name: HOME
+              value: /tmp
             - name: COZY_MODULES_ROOT
               value: /app
             - name: PYTHONDONTWRITEBYTECODE
@@ -94,7 +96,6 @@ spec:
               readOnly: true
             - name: cache
               mountPath: /tmp
-          envFrom: []
       volumes:
         - name: assets
           configMap:
@@ -120,3 +121,14 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cozy-modules-private
+spec:
+  podSelector:
+    matchLabels:
+      app: cozy-modules-manager
+  policyTypes: [Ingress]
+  ingress: []

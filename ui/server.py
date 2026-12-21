@@ -17,7 +17,7 @@ ROOT = Path(os.environ.get("COZY_MODULES_ROOT", Path(__file__).resolve().parents
 class Handler(BaseHTTPRequestHandler):
     def _auth(self):
         expected = "Basic " + base64.b64encode(("admin:" + self.server.password).encode()).decode()
-        if hmac.compare_digest(self.headers.get("Authorization", ""), expected):
+        if hmac.compare_digest(self.headers.get("Authorization", "").encode(), expected.encode()):
             return True
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Cozy Modules"')
@@ -67,11 +67,22 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             module = self.server.modules[data["module"]]
             operation = data["operation"]
+            profile = {"id": "admin", "modules": {module.id: {"desired": "enabled" if operation == "enable" else "disabled"}}}
+            plan = profile_plan(self.server.modules, profile, operation)
+            if operation == "enable":
+                dependencies = {item["id"] for item in plan["changes"]} - {module.id}
+                if dependencies:
+                    records = {key: self.server.modules[key] for key in dependencies}
+                    observed = kubectl_status(records)["modules"]
+                    waiting = sorted(key for key in dependencies if observed.get(key, {}).get("healthy") is not True)
+                    if waiting:
+                        plan["blockers"].append("Dependencies not confirmed ready: " + ", ".join(waiting))
+                        plan["safeToApply"] = False
             if self.path == "/api/plan":
-                profile = {"id": "admin", "modules": {module.id: {"desired": "enabled" if operation == "enable" else "disabled"}}}
-                plan = profile_plan(self.server.modules, profile, operation)
                 self._send({"plan": plan, "change": prepare_change(module, operation)})
             elif self.path == "/api/apply":
+                if not plan["safeToApply"]:
+                    raise ValueError("Module dependencies are not ready")
                 self._send(apply_change(module, operation, data["revision"]))
             else:
                 self._send({"error": "Not found"}, 404)

@@ -6,7 +6,37 @@
 <title>Cozy Modules</title>
 <style>
 :root{color-scheme:light;--ink:#152332;--muted:#657487;--line:#dfe5eb;--accent:#145fc9;--bg:#f5f7fa}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}header{background:#fff;border-bottom:1px solid var(--line);padding:18px 5%;display:flex;align-items:center;justify-content:space-between}header strong{font-size:19px;letter-spacing:-.3px}main{max-width:1250px;margin:32px auto;padding:0 24px}h1{font-size:26px;margin:0 0 6px}h2{font-size:16px;font-weight:650;margin:24px 0 10px}.sub{color:var(--muted);margin:0 0 20px}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}input,button{font:inherit;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}input{min-width:250px}button{cursor:pointer;font-weight:600}button:hover{border-color:var(--accent);color:var(--accent)}button.primary{color:white;background:var(--accent);border-color:var(--accent)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:12px}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:17px;display:flex;flex-direction:column;gap:10px}.card h3{margin:0;font-size:16px}.card p{margin:0;color:var(--muted);line-height:1.4;flex:1}.tag{display:inline-block;font-size:12px;font-weight:650;padding:3px 8px;border-radius:15px;background:#edf0f4;color:#536171}.ready{background:#def6e8;color:#146a3d}.warn{background:#fff0da;color:#9b5a00}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.scope{color:var(--muted);font-size:12px}dialog{width:min(720px,94vw);border:1px solid var(--line);border-radius:11px;padding:24px;box-shadow:0 20px 60px #20304025}dialog::backdrop{background:#15233255}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius:6px;padding:14px;max-height:45vh;overflow:auto;line-height:1.4}.error{color:#a22}.right{display:flex;justify-content:flex-end;gap:9px;margin-top:12px}@media(max-width:600px){main{padding:0 14px;margin:20px auto}.toolbar input{min-width:100%}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:18px 5%;display:flex;align-items:center;justify-content:space-between}
+header strong{font-size:19px;letter-spacing:-.3px}
+main{max-width:1250px;margin:32px auto;padding:0 24px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:16px;font-weight:650;margin:24px 0 10px}
+.sub{color:var(--muted);margin:0 0 20px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+input,button{font:inherit;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+input{min-width:250px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{color:white;background:var(--accent);border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:17px;display:flex;flex-direction:column;gap:10px}
+.card h3{margin:0;font-size:16px}
+.card p{margin:0;color:var(--muted);line-height:1.4;flex:1}
+.tag{display:inline-block;font-size:12px;font-weight:650;padding:3px 8px;border-radius:15px;background:#edf0f4;color:#536171}
+.ready{background:#def6e8;color:#146a3d}
+.warn{background:#fff0da;color:#9b5a00}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scope{color:var(--muted);font-size:12px}
+dialog{width:min(720px,94vw);border:1px solid var(--line);border-radius:11px;padding:24px;box-shadow:0 20px 60px #20304025}
+dialog::backdrop{background:#15233255}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius:6px;padding:14px;max-height:45vh;overflow:auto;line-height:1.4}
+.error{color:#a22}
+.right{display:flex;justify-content:flex-end;gap:9px;margin-top:12px}
+@media(max-width:600px){main{padding:0 14px;margin:20px auto}
+.toolbar input{min-width:100%}
+}
 </style>
 </head>
 <body>
@@ -19,14 +49,112 @@
 </main>
 <dialog id="details"><h2 id="detail-title"></h2><p id="reason"></p><pre id="preview"></pre><div class="right"><button id="cancel">Close</button><button class="primary" id="apply" hidden>Apply enablement</button></div></dialog>
 <script>
-const el=id=>document.getElementById(id);let modules=[], selected=null;
-const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
-async function api(path,data){const response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Cozy-Action':'admin'},body:JSON.stringify(data)}:{});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result}
-function render(){const root=el('list');root.replaceChildren();const search=el('search').value.toLowerCase();const filtered=modules.filter(m=>`${m.id} ${m.category} ${m.description}`.toLowerCase().includes(search));el('summary').textContent=`${filtered.length} components and providers`;const groups=Object.groupBy?Object.groupBy(filtered,m=>m.category):filtered.reduce((a,m)=>((a[m.category]??=[]).push(m),a),{});for(const [category,entries] of Object.entries(groups).sort()){root.append(node('h2',category[0].toUpperCase()+category.slice(1)));const grid=node('div',null,'grid');for(const m of entries){const card=node('article',null,'card'),heading=node('div',null,'row');heading.append(node('h3',m.id),node('span',m.observed?.healthy===true?'Ready':m.observed?.state||'Unknown','tag '+(m.observed?.healthy===true?'ready':m.observed?.healthy===false?'warn':'')));card.append(heading,node('span',m.scope,'scope'),node('p',m.description));const actions=node('div',null,'row');for(const operation of ['enable','disable']){const button=node('button',operation==='enable'?'Enable plan':'Disable plan');button.addEventListener('click',()=>showPlan(m,operation));actions.append(button)}card.append(actions);grid.append(card)}root.append(grid)}}
-async function refresh(){el('summary').textContent='Loading status…';try{modules=await api('/api/modules');render()}catch(e){el('summary').textContent=e.message}}
-async function showPlan(m,operation){selected=null;el('detail-title').textContent=`${operation==='enable'?'Enable':'Disable'} ${m.id}`;el('reason').textContent='Preparing change…';el('preview').textContent='';el('apply').hidden=true;el('details').showModal();try{const data=await api('/api/plan',{module:m.id,operation});el('preview').textContent=JSON.stringify(data,null,2);el('reason').textContent=data.change.reason||'Review the proposed resource patch before applying.';if(data.change.runnable&&data.plan.safeToApply){selected={module:m.id,operation,revision:data.change.revision};el('apply').hidden=false}}catch(e){el('reason').textContent=e.message}}
-el('apply').onclick=async()=>{if(!selected)return;el('apply').disabled=true;try{const data=await api('/api/apply',selected);el('reason').textContent='Change accepted. Refresh status after reconciliation.';el('preview').textContent=JSON.stringify(data,null,2);el('apply').hidden=true;await refresh()}catch(e){el('reason').textContent=e.message}finally{el('apply').disabled=false}};
-el('cancel').onclick=()=>el('details').close();el('refresh').onclick=refresh;el('search').oninput=render;refresh();
+const el = id => document.getElementById(id);
+let modules = [];
+let selected = null;
+
+function node(tag, text, cls) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (cls) element.className = cls;
+  return element;
+}
+
+async function api(path, data) {
+  const options = data ? {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cozy-Action': 'admin'},
+    body: JSON.stringify(data)
+  } : {};
+  const response = await fetch(path, options);
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'Request failed');
+  return result;
+}
+
+function render() {
+  const root = el('list');
+  root.replaceChildren();
+  const search = el('search').value.toLowerCase();
+  const filtered = modules.filter(m => `${m.id} ${m.category} ${m.description}`.toLowerCase().includes(search));
+  el('summary').textContent = `${filtered.length} components and providers`;
+  const groups = new Map();
+  for (const module of filtered) {
+    if (!groups.has(module.category)) groups.set(module.category, []);
+    groups.get(module.category).push(module);
+  }
+  for (const [category, entries] of [...groups.entries()].sort()) {
+    root.append(node('h2', category[0].toUpperCase() + category.slice(1)));
+    const grid = node('div', null, 'grid');
+    for (const module of entries) {
+      const card = node('article', null, 'card');
+      const heading = node('div', null, 'row');
+      const health = module.observed?.healthy;
+      const status = health === true ? 'Resource Ready' : module.observed?.state || 'Unknown';
+      const color = health === true ? 'ready' : health === false ? 'warn' : '';
+      heading.append(node('h3', module.id), node('span', status, 'tag ' + color));
+      card.append(heading, node('span', module.scope, 'scope'), node('p', module.description));
+      const actions = node('div', null, 'row');
+      for (const operation of ['enable', 'disable']) {
+        const button = node('button', operation === 'enable' ? 'Enable plan' : 'Disable plan');
+        button.addEventListener('click', () => showPlan(module, operation));
+        actions.append(button);
+      }
+      card.append(actions);
+      grid.append(card);
+    }
+    root.append(grid);
+  }
+}
+
+async function refresh() {
+  el('summary').textContent = 'Loading status…';
+  try {
+    modules = await api('/api/modules');
+    render();
+  } catch (error) {
+    el('summary').textContent = error.message;
+  }
+}
+
+async function showPlan(module, operation) {
+  selected = null;
+  el('detail-title').textContent = `${operation === 'enable' ? 'Enable' : 'Disable'} ${module.id}`;
+  el('reason').textContent = 'Preparing change…';
+  el('preview').textContent = '';
+  el('apply').hidden = true;
+  el('details').showModal();
+  try {
+    const data = await api('/api/plan', {module: module.id, operation});
+    el('preview').textContent = JSON.stringify(data, null, 2);
+    el('reason').textContent = data.change.reason || 'Review the proposed resource patch before applying.';
+    if (data.change.runnable && data.plan.safeToApply) {
+      selected = {module: module.id, operation, revision: data.change.revision};
+      el('apply').hidden = false;
+    }
+  } catch (error) {
+    el('reason').textContent = error.message;
+  }
+}
+
+el('apply').onclick = async () => {
+  if (!selected) return;
+  el('apply').disabled = true;
+  try {
+    const data = await api('/api/apply', selected);
+    el('reason').textContent = 'Change accepted. Refresh status after reconciliation.';
+    el('preview').textContent = JSON.stringify(data, null, 2);
+    el('apply').hidden = true;
+    await refresh();
+  } catch (error) {
+    el('reason').textContent = error.message;
+  } finally {
+    el('apply').disabled = false;
+  }
+};
+el('cancel').onclick = () => el('details').close();
+el('refresh').onclick = refresh;
+el('search').oninput = render;
+refresh();
 </script>
 </body>
 </html>

@@ -5,12 +5,15 @@ import json
 import subprocess
 
 
-TENANT_ENABLE = {"etcd", "seaweedfs", "computeplane", "gateway"}
+TENANT_ENABLE = {"etcd", "seaweedfs", "computeplane"}
 PACKAGE_ENABLE = {"keda", "nfs-csi", "velero"}
 
 
 def kubectl(*args):
-    result = subprocess.run(["kubectl", *args], capture_output=True, text=True, timeout=30)
+    try:
+        result = subprocess.run(["kubectl", *args], capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError("Kubernetes operation timed out") from error
     if result.returncode:
         raise RuntimeError("Kubernetes rejected the requested operation")
     return json.loads(result.stdout)
