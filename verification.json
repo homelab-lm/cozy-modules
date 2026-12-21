@@ -7,7 +7,7 @@
     "etcd": {"result": "Functional", "summary": "Three healthy members; TLS-authenticated put, get, delete and absent-key check passed."},
     "gateway": {"result": "Root route functional", "summary": "Root Gateway was Programmed; a disposable HTTPS route returned the expected response. Child attachment remains a separate configuration check."},
     "hami": {"result": "Hardware pending", "summary": "Requires a GPU-backed tenant Kubernetes worker and real fractional allocation tests."},
-    "hubble": {"result": "Functional", "summary": "Relay/UI available, TLS peers connected, and isolated allowed/denied requests produced matching FORWARDED and DROPPED flow observations."},
+    "hubble": {"result": "Functional", "summary": "Relay/UI available; isolated allowed/denied flows verified. A scoped ServiceMonitor feeds VictoriaMetrics, and live Grafana flow and drop graphs were verified."},
     "ingress": {"result": "Functional", "summary": "Existing platform HTTPS routes remain reachable."},
     "keda": {"result": "Functional", "summary": "A real RabbitMQ event scaled a worker from zero to one and back to zero."},
     "keycloak": {"result": "Functional", "summary": "The official cozy realm is active. Miguel signed into the dashboard through Keycloak and accessed tenant, node, repository and package APIs."},

@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cozy-modules-hubble-metrics
+  namespace: cozy-cilium
+  labels:
+    app.kubernetes.io/managed-by: cozy-modules
+spec:
+  namespaceSelector:
+    matchNames:
+      - cozy-cilium
+  selector:
+    matchLabels:
+      k8s-app: hubble
+  endpoints:
+    - port: hubble-metrics
+      path: /metrics
+      scheme: http
+      interval: 30s
