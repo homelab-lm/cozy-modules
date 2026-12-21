@@ -16,6 +16,30 @@
     "url": "https://cozystack.io/docs/v1.8/applications/tenant/",
     "version": "1.8.0"
   },
+  "statusProbe": {
+    "objects": [
+      {
+        "apiVersion": "helm.toolkit.fluxcd.io/v2",
+        "kind": "HelmRelease",
+        "namespace": "${tenant.namespace}",
+        "name": "etcd",
+        "condition": {
+          "type": "Ready",
+          "status": "True"
+        }
+      },
+      {
+        "apiVersion": "apps.cozystack.io/v1alpha1",
+        "kind": "Etcd",
+        "namespace": "${tenant.namespace}",
+        "name": "etcd",
+        "condition": {
+          "type": "Ready",
+          "status": "True"
+        }
+      }
+    ]
+  },
   "verification": {
     "readiness": "The generated tenant etcd application reports Ready and all members are healthy.",
     "functional": "A disposable client writes, reads and removes one isolated key through the tenant service.",

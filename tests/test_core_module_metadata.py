@@ -48,6 +48,7 @@ class CoreModuleMetadataTests(unittest.TestCase):
                     self.assertIsInstance(metadata["dependencies"], list)
                     self.assertTrue(metadata["description"])
                     self.assertTrue(metadata["source"]["url"].startswith("https://"))
+                    self.assertTrue(metadata["statusProbe"]["objects"])
                     self.assertTrue(metadata["verification"]["readiness"])
                     self.assertTrue(metadata["verification"]["functional"])
 
@@ -61,6 +62,20 @@ class CoreModuleMetadataTests(unittest.TestCase):
         bootbox = json.loads((REPOSITORY / "hardware" / "bootbox" / "module.json").read_text())
         self.assertEqual("platform-package", bootbox["activation"]["kind"])
         self.assertEqual(["cozystack.bootbox"], bootbox["activation"]["packages"])
+
+    def test_status_probes_are_typed_and_have_ready_conditions(self):
+        for category, module_ids in MODULES.items():
+            for module_id in module_ids:
+                with self.subTest(module_id=module_id):
+                    path = REPOSITORY / category / module_id / "module.json"
+                    metadata = json.loads(path.read_text())
+                    for probe in metadata["statusProbe"]["objects"]:
+                        self.assertIn("/", probe["apiVersion"])
+                        self.assertTrue(probe["kind"])
+                        self.assertTrue(probe["namespace"])
+                        self.assertTrue(probe["name"])
+                        self.assertEqual("Ready", probe["condition"]["type"])
+                        self.assertEqual("True", probe["condition"]["status"])
 
     def test_each_module_has_a_reviewable_desired_state_example(self):
         for category, module_ids in MODULES.items():
