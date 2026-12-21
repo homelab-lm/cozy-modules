@@ -18,5 +18,23 @@ jobs:
           python-version: '3.13'
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Run GPU provider tests
+        if: ${{ hashFiles('gpu/providers/tests/test_*.py') != '' }}
+        run: python -m unittest discover -s gpu/providers/tests -v
+      - name: Run storage metadata tests
+        if: ${{ hashFiles('storage/tests/test_*.py') != '' }}
+        run: python -m unittest discover -s storage/tests -v
       - name: Validate repository catalog
         run: python -m cozy_modules validate --catalog . --profile profiles/laboratory.json
+      - name: Validate staged OCI package
+        if: ${{ hashFiles('ui/server.py') != '' && hashFiles('core/*/module.json') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          curl -fsSL https://github.com/cozystack/cozystack/releases/download/v1.8.0/cozypkg-linux-amd64.tar.gz -o "$work/cozypkg.tar.gz"
+          echo "c92103247217a289f03388a2251337cb8761b34c1eee4745a3ee92b44c21f1c4  $work/cozypkg.tar.gz" | sha256sum --check
+          tar -xzf "$work/cozypkg.tar.gz" -C "$work"
+          python scripts/stage-package.py "$work/release"
+          "$work/cozypkg" validate "$work/release" --helm-lint
+          python -m cozy_modules validate --catalog "$work/release/packages/manager/bundle"

@@ -1,0 +1,134 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cozy-modules-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cozy-modules-manager
+  template:
+    metadata:
+      labels:
+        app: cozy-modules-manager
+      annotations:
+        checksum/assets: {{ include (print $.Template.BasePath "/assets.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: cozy-modules-manager
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: kubectl
+          image: {{ .Values.image | quote }}
+          command:
+            - python
+            - -c
+            - |
+              import hashlib, urllib.request, pathlib
+              url = 'https://dl.k8s.io/release/{{ .Values.kubectl.version }}/bin/linux/amd64/kubectl'
+              data = urllib.request.urlopen(url, timeout=90).read()
+              if hashlib.sha256(data).hexdigest() != '{{ .Values.kubectl.sha256 }}':
+                  raise SystemExit('kubectl checksum mismatch')
+              binary = pathlib.Path('/tools/kubectl')
+              binary.write_bytes(data)
+              binary.chmod(0o555)
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: tools
+              mountPath: /tools
+      containers:
+        - name: manager
+          image: {{ .Values.image | quote }}
+          command: ["python", "-m", "ui.server"]
+          workingDir: /app
+          env:
+            - name: PATH
+              value: /tools:/usr/local/bin:/usr/bin:/bin
+            - name: HOME
+              value: /tmp
+            - name: COZY_MODULES_ROOT
+              value: /app
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: COZY_MODULES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.authSecret }}
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: assets
+              mountPath: /app
+              readOnly: true
+            - name: tools
+              mountPath: /tools
+              readOnly: true
+            - name: cache
+              mountPath: /tmp
+      volumes:
+        - name: assets
+          configMap:
+            name: cozy-modules-assets
+            items:
+              {{- range $path, $_ := .Files.Glob "bundle/**" }}
+              - key: {{ $path | trimPrefix "bundle/" | replace "/" "__" }}
+                path: {{ $path | trimPrefix "bundle/" }}
+              {{- end }}
+        - name: tools
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cozy-modules-manager
+spec:
+  selector:
+    app: cozy-modules-manager
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cozy-modules-private
+spec:
+  podSelector:
+    matchLabels:
+      app: cozy-modules-manager
+  policyTypes: [Ingress]
+  ingress: []
