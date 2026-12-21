@@ -29,13 +29,10 @@ The v1.8 native backup strategy values contain `backupStorage.endpointCASecretNa
 
 The official `cozystack.nfs-driver` package, HelmRelease, and `nfs.csi.k8s.io` CSIDriver reached `Ready`.
 
-An isolated NFS fixture was removed after testing. It established two requirements before claiming RWX runtime support:
+The first container-only fixture established two requirements. CSI controller hosts cannot resolve an in-cluster Service DNS name for the NFS server, and a kernel NFS server cannot run inside the Talos worker container used for that test. A real export reachable by the CSI hosts is required.
 
-- The CSI controller runs in a host context that cannot resolve an in-cluster Service DNS name for the NFS server. Use a reachable address from the CSI hosts.
-- The disposable upstream NFS server could not start kernel `nfsd` on the Talos node. Use an approved external NFS export or a tested user-space NFS server.
+The final isolated test used Ubuntu Noble on temporary R640 VM `9199`, after downloading the official cloud image over HTTPS and verifying it against Ubuntu's published SHA256SUMS. The VM used VLAN 91 address `10.0.91.182`, a 2 vCPU/2 GiB profile, and an NFSv4 export restricted to `10.0.91.0/24`. The CSI StorageClass used the direct VM address and `mountPermissions: "0777"`. Two non-root pods mounted one dynamically provisioned RWX PVC, wrote and read the same payload, and produced matching checksum `07deeae263dd58d21a998525e3e5bca423230845af6e94e7c54b67ecb0d5bc73`.
 
-An Ubuntu VM export remains deferred. The existing VM recipe is designed for guest services and does not establish a tested NFS route reachable from CSI host contexts without selecting an external network design. Creating a disposable guest before that routing contract exists would not prove the NFS CSI path.
+`mountPermissions: "0777"` is appropriate only for this isolated test export. A production StorageClass should instead use a tenant-specific export and an ownership/GID policy that matches its workload isolation requirements.
 
-On 2026-12-21 the R640 check found VM ID `9199` unused, approximately 650 GiB free on `cozy-vlab-nvme`, and no response or ARP entry for the candidate VLAN 91 addresses `.182`, `.183`, `.184`, `.187`, `.188`, or `.189`. The host did not have a cached official Ubuntu cloud image. The VM trial was intentionally not created because the agreed bounded test requires a verified cached source image rather than downloading an unverified image during a storage test.
-
-No production NFS export, workload, disk, or existing volume was changed.
+Both test namespaces, PVCs, pods, StorageClasses, VM `9199`, VM disks, verified image, temporary cloud-init key, and temporary known-host entry were removed after the test. No production NFS export, workload, disk, or existing volume was changed.
