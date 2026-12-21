@@ -7,10 +7,11 @@ import argparse
 import base64
 import json
 from pathlib import Path
+import stat
 import subprocess
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 REALM = "cozy"
@@ -20,6 +21,14 @@ USERNAME = "miguel"
 
 class ProvisionError(RuntimeError):
     """A safe, credential-free provisioning failure."""
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, target):
+        return None
+
+
+OPENER = build_opener(NoRedirect())
 
 
 def request(base_url: str, path: str, *, host: str, token: str | None = None,
@@ -36,7 +45,7 @@ def request(base_url: str, path: str, *, host: str, token: str | None = None,
         headers["Content-Type"] = "application/json"
         payload = json.dumps(body, separators=(",", ":")).encode()
     try:
-        with urlopen(Request(base_url + path, data=payload, headers=headers, method=method), timeout=15) as response:
+        with OPENER.open(Request(base_url + path, data=payload, headers=headers, method=method), timeout=15) as response:
             raw = response.read()
             return response.status, json.loads(raw) if raw else {}, dict(response.headers.items())
     except HTTPError as error:
@@ -73,6 +82,8 @@ def find_one(base_url: str, path: str, token: str, host: str, key: str, value: s
 
 def provision(base_url: str, host: str, kubeconfig: Path, password_file: Path,
               reset_existing: bool) -> dict[str, bool]:
+    if stat.S_IMODE(password_file.stat().st_mode) not in {0o400, 0o600}:
+        raise ProvisionError("The local password file must have mode 400 or 600")
     password = password_file.read_text(encoding="utf-8").strip()
     if len(password) < 24:
         raise ProvisionError("The local password file must contain a strong password")
@@ -132,12 +143,37 @@ def main() -> int:
     parser.add_argument("--reset-existing-password", action="store_true")
     args = parser.parse_args()
     try:
-        result = provision(args.base_url.rstrip("/"), args.host, args.kubeconfig, args.password_file, args.reset_existing_password)
-    except (OSError, subprocess.CalledProcessError, KeyError, ProvisionError) as error:
+        base_url = local_base_url(args.base_url)
+        result = provision(base_url, args.host, args.kubeconfig, args.password_file, args.reset_existing_password)
+    except ProvisionError as error:
         print(str(error))
+        return 2
+    except (OSError, subprocess.CalledProcessError, KeyError, ValueError):
+        print("Keycloak provisioning failed")
         return 2
     print(json.dumps(result, sort_keys=True))
     return 0
+
+
+def local_base_url(value: str) -> str:
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed.username
+        or parsed.password
+        or parsed.path not in {"", "/"}
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ProvisionError("Base URL must be a loopback HTTP port-forward URL")
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ProvisionError("Base URL must contain a valid port") from None
+    if port is None or not 1 <= port <= 65535:
+        raise ProvisionError("Base URL must contain a valid port")
+    return value.rstrip("/")
 
 
 if __name__ == "__main__":
