@@ -1,0 +1,42 @@
+apiVersion: apps.cozystack.io/v1alpha1
+kind: Monitoring
+metadata:
+  name: monitoring
+  namespace: tenant-traceretry
+  labels:
+    app.kubernetes.io/part-of: cozy-modules
+spec:
+  metricsStorages:
+    - name: shortterm
+      retentionPeriod: 1d
+      deduplicationInterval: 15s
+      storage: 1Gi
+      storageClassName: replicated
+    - name: longterm
+      retentionPeriod: 1d
+      deduplicationInterval: 5m
+      storage: 1Gi
+      storageClassName: replicated
+  logsStorages:
+    - name: generic
+      retentionPeriod: "1"
+      storage: 1Gi
+      storageClassName: replicated
+  tracingStorages: []
+  tracingCentralHost: false
+  tracingCollector:
+    enabled: true
+    replicas: 1
+    samplingPercentage: 100
+    redactAttributes:
+      - db.statement
+      - http.request.header.authorization
+      - http.request.header.cookie
+      - http.response.header.set-cookie
+      - url.query
+  alerta:
+    storage: 1Gi
+    storageClassName: replicated
+  grafana:
+    db:
+      size: 1Gi
