@@ -8,6 +8,8 @@ Date: 2026-12-21
 
 An isolated `storage-smoke` Bucket with a dedicated user completed S3 put, list, get, and delete. The bucket was removed after the test. The endpoint certificate chain is not trusted by the local AWS CLI, so the test used a client-only certificate verification exception. This confirms object storage behavior and leaves endpoint trust distribution as a follow-up.
 
+The existing development root CA at `cozy-vlab-dell/evidence/platform/development-root-ca.pem` validates the internal S3 endpoint. An unauthenticated HTTPS request returned `403` with curl certificate verification result `0`, which proves TLS trust and expected access control behavior. S3 clients should be configured with this CA instead of disabling certificate verification.
+
 ## Velero
 
 The official `cozystack.velero` release was already installed. A dedicated `velero-backups` Bucket and a `cozy-seaweedfs` BackupStorageLocation were configured. The location reached `Available`.
@@ -27,5 +29,7 @@ An isolated NFS fixture was removed after testing. It established two requiremen
 
 - The CSI controller runs in a host context that cannot resolve an in-cluster Service DNS name for the NFS server. Use a reachable address from the CSI hosts.
 - The disposable upstream NFS server could not start kernel `nfsd` on the Talos node. Use an approved external NFS export or a tested user-space NFS server.
+
+An Ubuntu VM export remains deferred. The existing VM recipe is designed for guest services and does not establish a tested NFS route reachable from CSI host contexts without selecting an external network design. Creating a disposable guest before that routing contract exists would not prove the NFS CSI path.
 
 No production NFS export, workload, disk, or existing volume was changed.
