@@ -17,8 +17,11 @@
   },
   "disableMode": "destructive-uninstall-review",
   "statusProbe": {
-    "resources": ["TenantGateway", "Gateway", "Service", "Certificate", "HTTPRoute"],
-    "readyConditions": ["TenantGateway Ready", "Gateway Programmed", "Certificate Ready"]
+    "resources": [
+      {"kind": "tenant-module", "name": "gateway", "namespace": "tenant-root", "condition": "Ready"},
+      {"kind": "gateway", "name": "cozystack", "namespace": "tenant-root", "condition": "Programmed"},
+      {"kind": "service", "name": "cilium-gateway-cozystack", "namespace": "tenant-root", "condition": "LoadBalancer"}
+    ]
   },
   "verification": "Create an isolated tenant route, verify the HTTPS response and certificate, then verify an unrelated inherited ingress route remains reachable.",
   "risk": "Gateway activation changes shared route and certificate behavior. Existing ingress traffic is not migrated automatically.",
