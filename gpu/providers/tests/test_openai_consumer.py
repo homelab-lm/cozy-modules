@@ -61,6 +61,11 @@ class OpenAIConsumerTests(unittest.TestCase):
         with self.assertRaises(ProviderError):
             InferenceEndpoint("http://10.0.0.5:8000/v1", "tiny-model", True).validate()
 
+    def test_allows_external_http_only_with_explicit_test_flag(self):
+        InferenceEndpoint("http://provider.example/v1", "tiny-model", allow_insecure_http=True).validate()
+        with self.assertRaises(ProviderError):
+            InferenceEndpoint("http://provider.example/v1", "tiny-model").validate()
+
     def test_redacts_token_like_http_errors(self):
         opener = Mock()
         opener.open.side_effect = HTTPError(

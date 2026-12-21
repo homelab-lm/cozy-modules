@@ -23,12 +23,14 @@ class InferenceEndpoint:
     base_url: str
     model: str
     allow_loopback_http: bool = False
+    allow_insecure_http: bool = False
 
     def validate(self) -> None:
         parsed = urlparse(self.base_url)
         loopback_http = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+        explicit_http = parsed.scheme == "http" and self.allow_insecure_http
         if (
-            (parsed.scheme != "https" and not (self.allow_loopback_http and loopback_http))
+            (parsed.scheme != "https" and not ((self.allow_loopback_http and loopback_http) or explicit_http))
             or not parsed.netloc
             or parsed.username
             or parsed.password
@@ -151,10 +153,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prompt", default="Reply with the word healthy.")
     parser.add_argument("--max-tokens", type=int, default=24)
     parser.add_argument("--allow-loopback-http", action="store_true")
+    parser.add_argument("--allow-insecure-http", action="store_true", help="Permit a one-time disposable HTTP provider test.")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args(argv)
 
-    endpoint = InferenceEndpoint(args.endpoint, args.model, args.allow_loopback_http)
+    endpoint = InferenceEndpoint(
+        args.endpoint,
+        args.model,
+        args.allow_loopback_http,
+        args.allow_insecure_http,
+    )
     endpoint.validate()
     if not args.execute:
         print(json.dumps({"mode": "preview", "endpoint": endpoint.api_url, "model": endpoint.model}, sort_keys=True))
