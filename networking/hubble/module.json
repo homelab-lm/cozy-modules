@@ -3,8 +3,11 @@
   "category": "networking",
   "scope": "platform",
   "activation": {
-    "kind": "platform-value",
-    "fields": ["cilium.hubble.enabled", "cilium.hubble.relay.enabled", "cilium.hubble.ui.enabled", "cilium.hubble.metrics.enabled"],
+    "kind": "platform-package",
+    "packages": ["cozystack.networking"],
+    "component": "cilium",
+    "fields": ["cilium.hubble.enabled", "cilium.hubble.relay.enabled", "cilium.hubble.ui.enabled", "cilium.hubble.metrics.enabled", "cilium.hubble.peerService.clusterDomain"],
+    "clusterDomain": "cozy.local",
     "metrics": ["dns", "drop", "tcp", "flow", "port-distribution", "icmp", "httpV2:exemplars=true;labelsContext=source_ip,source_namespace,source_workload,destination_ip,destination_namespace,destination_workload"]
   },
   "dependencies": ["monitoring"],
@@ -15,8 +18,11 @@
     "packageSources": ["cozystack.networking"]
   },
   "statusProbe": {
-    "resources": ["cilium ConfigMap", "Hubble Relay", "Hubble UI", "Grafana dashboards"],
-    "readyConditions": ["enable-hubble=true", "Relay Ready", "UI Ready"]
+    "resources": [
+      {"kind": "helm-release", "name": "cilium", "namespace": "cozy-cilium", "condition": "Ready"},
+      {"kind": "deployment", "name": "hubble-relay", "namespace": "cozy-cilium", "condition": "Available"},
+      {"kind": "deployment", "name": "hubble-ui", "namespace": "cozy-cilium", "condition": "Available"}
+    ]
   },
   "disableMode": "reversible-config",
   "verification": "Generate allowed and denied traffic in an isolated namespace, then confirm the Hubble UI, Relay, Grafana dashboards, and selected metrics show the expected flows.",
