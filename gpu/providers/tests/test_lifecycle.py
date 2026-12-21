@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlparse
 
 from gpu.providers.lifecycle import (
     JsonTransport,
@@ -68,6 +69,12 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn("dph_total", url)
         self.assertNotIn("secret", url)
 
+    def test_vast_exact_offer_query_preserves_the_selected_id(self):
+        transport, opener = self.transport({"offers": [{"id": 10}]})
+        VastAdapter(transport).search_offers(self.spec, exact_id=10)
+        query = parse_qs(urlparse(opener.open.call_args.args[0].full_url).query)
+        self.assertEqual(json.loads(query["q"][0])["ask_contract_id"], {"eq": 10})
+
     def test_vast_launch_and_destroy_require_confirmation(self):
         transport, opener = self.transport({})
         opener.open.side_effect = [
@@ -80,6 +87,23 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(request.get_method(), "PUT")
         self.assertTrue(request.full_url.endswith("/api/v0/asks/7/"))
         self.assertEqual(json.loads(request.data)["env"], "-p 8000:8000")
+
+    def test_vast_args_mode_requires_and_sends_entrypoint(self):
+        transport, opener = self.transport({})
+        opener.open.side_effect = [
+            Response({"instances": []}),
+            Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
+        ]
+        with self.assertRaises(ProviderError):
+            VastAdapter(transport).launch(7, self.spec, runtype="args")
+        transport, opener = self.transport({})
+        opener.open.side_effect = [
+            Response({"instances": []}),
+            Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
+            Response({"success": True, "new_contract": 42}),
+        ]
+        self.assertEqual(VastAdapter(transport).launch(7, self.spec, runtype="args", args=["bash", "-c", "sleep infinity"]), 42)
+        self.assertEqual(json.loads(opener.open.call_args.args[0].data)["args"], ["bash", "-c", "sleep infinity"])
         transport, opener = self.transport({"success": True})
         VastAdapter(transport).destroy(42)
         self.assertEqual(opener.open.call_args.args[0].get_method(), "DELETE")

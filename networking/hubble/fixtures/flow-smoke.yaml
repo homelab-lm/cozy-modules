@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cozy-modules-hubble-smoke
+  labels:
+    app.kubernetes.io/part-of: cozy-modules
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hubble-flow-echo
+  namespace: cozy-modules-hubble-smoke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hubble-flow-echo
+  template:
+    metadata:
+      labels:
+        app: hubble-flow-echo
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: cozy-vlab-worker05
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: echo
+          image: hashicorp/http-echo:1.0.0
+          args: ["-text=hubble-flow-smoke"]
+          ports:
+            - containerPort: 5678
+              name: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
