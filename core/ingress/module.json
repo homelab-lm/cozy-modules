@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "v1alpha1",
+  "id": "ingress",
+  "category": "core",
+  "scope": "tenant",
+  "activation": {
+    "kind": "tenant-flag",
+    "field": "ingress",
+    "resource": "apps.cozystack.io/v1alpha1 Tenant",
+    "default": false
+  },
+  "dependencies": [],
+  "description": "Provides the tenant ingress controller used to publish HTTP and HTTPS application routes.",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/applications/tenant/",
+    "version": "1.8.0"
+  },
+  "verification": {
+    "readiness": "The tenant ingress and its controller HelmReleases report Ready.",
+    "functional": "A pre-existing dashboard or application route returns the expected HTTP status and TLS certificate.",
+    "evidence": [
+      "kubectl -n tenant-root get helmrelease ingress ingress-nginx-system",
+      "curl --fail --silent --show-error --head https://dashboard.<platform-domain>"
+    ]
+  },
+  "safety": {
+    "changeWindow": true,
+    "rollback": "Restore the previous Tenant ingress value and verify the previous route before completing the change.",
+    "notes": "Do not disable the root ingress while platform services or tenant applications still publish through it."
+  }
+}

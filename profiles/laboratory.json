@@ -1,0 +1,5 @@
+{
+  "id": "laboratory",
+  "description": "Desired state for the Cozystack laboratory after each module is approved.",
+  "modules": {}
+}
