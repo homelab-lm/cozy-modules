@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hubble-flow-echo
+  namespace: cozy-modules-hubble-smoke
+spec:
+  selector:
+    app: hubble-flow-echo
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hubble-flow-allowed
+  namespace: cozy-modules-hubble-smoke
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        client: allowed
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: cozy-vlab-worker05
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: curl
+          image: curlimages/curl:8.12.1
+          args: ["--silent", "--show-error", "--fail", "--max-time", "5", "http://hubble-flow-echo/"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsUser: 1000

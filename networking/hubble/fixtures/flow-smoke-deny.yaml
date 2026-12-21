@@ -1,0 +1,56 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hubble-flow-echo-allow-allowed-client
+  namespace: cozy-modules-hubble-smoke
+spec:
+  podSelector:
+    matchLabels:
+      app: hubble-flow-echo
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              client: allowed
+      ports:
+        - protocol: TCP
+          port: 5678
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hubble-flow-blocked
+  namespace: cozy-modules-hubble-smoke
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        client: blocked
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: cozy-vlab-worker05
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: curl
+          image: curlimages/curl:8.12.1
+          command: ["sh", "-c"]
+          args:
+            - "if curl --silent --show-error --fail --max-time 5 http://hubble-flow-echo/; then exit 1; else exit 0; fi"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsUser: 1000
