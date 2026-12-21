@@ -11,6 +11,8 @@ Cozystack Monitoring provides a trace collector. OpenTelemetry application SDKs 
 5. Deploy two disposable instrumented services and issue one traceable request through both.
 6. Verify trace parent-child relationships, tenant visibility, Grafana query results, and no sensitive fixture data in exported attributes.
 
+The included smoke Job emits 100 small OTLP/HTTP traces. The root collector samples 10 percent by default, so this keeps the test lightweight while making a retained trace statistically reliable. Delete the Job after recording its result.
+
 ## Rollback
 
 Disable child central tracing before removing the root central store. Retained spans follow backend retention, so record the data window as part of the change evidence.
