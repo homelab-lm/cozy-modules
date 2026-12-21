@@ -183,7 +183,15 @@ class VastAdapter:
             raise ProviderError("Vast response did not include offers.")
         return [row for row in rows if isinstance(row, dict)]
 
-    def launch(self, offer_id: int, spec: RentalSpec, *, environment: str = "", onstart: str = "") -> int:
+    def launch(
+        self,
+        offer_id: int,
+        spec: RentalSpec,
+        *,
+        environment: str = "",
+        onstart: str = "",
+        runtype: str = "ssh_direct",
+    ) -> int:
         spec.validate()
         if not isinstance(offer_id, int) or offer_id <= 0:
             raise ProviderError("Offer ID must be positive.")
@@ -197,12 +205,14 @@ class VastAdapter:
             raise ProviderError("The selected Vast offer no longer meets the price cap.")
         if len(environment) > 2048 or len(onstart) > 4048 or "\x00" in environment or "\x00" in onstart:
             raise ProviderError("Vast launch settings exceed the provider limits.")
+        if runtype not in {"ssh", "ssh_proxy", "ssh_direct", "jupyter", "jupyter_proxy", "jupyter_direct", "args"}:
+            raise ProviderError("Vast launch mode is not supported.")
         payload = {
             "client_id": "me",
             "image": spec.image,
             "disk": spec.disk_gb,
             "label": spec.name,
-            "runtype": "ssh_direct",
+            "runtype": runtype,
             "env": environment,
             "onstart": onstart,
             "cancel_unavail": True,

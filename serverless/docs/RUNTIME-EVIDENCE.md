@@ -17,7 +17,9 @@ cozy-modules.io/test=serverless label and requested deletion when complete.
 The generic namespace DNS suffix did not resolve the Kourier Service from the
 test pod. The test therefore uses the live Service ClusterIP and an explicit
 Host header. This is an environment observation, not a public-route claim.
-Scale-to-zero has not yet been observed after an idle period.
+After a successful request, the revision Deployment reached zero desired
+replicas during the configured idle window. The uniquely labelled test
+namespace was deleted and its disappearance was verified.
 
 ## KServe
 
