@@ -19,16 +19,12 @@
     "package": "cozystack.bootbox"
   },
   "statusProbe": {
-    "objects": [
+    "resources": [
       {
-        "apiVersion": "helm.toolkit.fluxcd.io/v2",
-        "kind": "HelmRelease",
+        "kind": "helm-release",
         "namespace": "cozy-bootbox",
         "name": "bootbox",
-        "condition": {
-          "type": "Ready",
-          "status": "True"
-        }
+        "condition": "Ready"
       }
     ]
   },

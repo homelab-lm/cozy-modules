@@ -16,30 +16,6 @@
     "url": "https://cozystack.io/docs/v1.8/operations/services/monitoring/",
     "version": "1.8.0"
   },
-  "statusProbe": {
-    "objects": [
-      {
-        "apiVersion": "helm.toolkit.fluxcd.io/v2",
-        "kind": "HelmRelease",
-        "namespace": "${tenant.namespace}",
-        "name": "monitoring",
-        "condition": {
-          "type": "Ready",
-          "status": "True"
-        }
-      },
-      {
-        "apiVersion": "helm.toolkit.fluxcd.io/v2",
-        "kind": "HelmRelease",
-        "namespace": "${tenant.namespace}",
-        "name": "monitoring-system",
-        "condition": {
-          "type": "Ready",
-          "status": "True"
-        }
-      }
-    ]
-  },
   "verification": {
     "readiness": "The tenant monitoring and monitoring-system HelmReleases report Ready.",
     "functional": "A tenant user can read one pod metric and one application log within the tenant scope.",
