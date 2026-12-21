@@ -57,15 +57,14 @@ HelmRelease later returned Ready.
 6. Deleted the test namespace and confirmed it no longer existed.
 
 The autoscaler requested additional workers while the test deployment rolled
-out. The test namespace is gone. At the final observation, two workers were
-Ready and a third worker was still converging its Cilium and CSI DaemonSets.
-Its scale-down remains controller-owned and must be observed before treating
-the post-test capacity baseline as stable.
+out. The test namespace is gone. It converged at three Ready workers. This is
+the ComputePlane baseline after activation: its pinned ingress controller had
+three running replicas spread across the worker pool, alongside the required
+Cilium, CSI, DNS, metrics, certificate, and connectivity services. The third
+worker was therefore not retained by the deleted test workload.
 
 ## Remaining gates
 
-- Observe ComputePlane autoscaler convergence after deletion of the test
-  namespace.
 - Do not expose the internal ComputePlane admin kubeconfig or its API service.
 - Keep BootBox at static configuration review until a dedicated provisioning
   VLAN and approved physical test machine are available.
