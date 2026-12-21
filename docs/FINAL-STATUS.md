@@ -15,6 +15,10 @@ The versioned module inventory covers 17 infrastructure components and five GPU 
 | External GPU | RunPod RTX 4090 and Vast RTX 3090 both passed real CUDA model-forward tests over their provider endpoints. Each created rental was terminated. [Provider evidence](../gpu/TEST-RESULTS.md) |
 | Administration | Authenticated manager inventory of all 22 entries and guarded native enable proposals. [Release candidate evidence](RELEASE-EVIDENCE.md) |
 
+## Final pre-release lab audit
+
+The management context reports 11/11 nodes Ready, 159/159 HelmReleases Ready, and 36/36 PVCs Bound. Root reports all six native tenant modules (Ingress, Monitoring, SeaweedFS, Etcd, ComputePlane and Gateway). Both Velero backup locations are Available. The only campaign namespace still present is `cozy-modules-system` itself. Temporary NFS VM 9199 and its disks were independently verified absent. Coolify and Dokploy remained healthy in the regression checks, and the original dashboard is reachable using the verified Keycloak login.
+
 ## Open verification gates
 
 - Hardware: BootBox PXE, NVIDIA GPU Operator, HAMi, Cozystack bare-metal GPU, Ubuntu GPU, and Proxmox GPU access await the approved physical equipment.
