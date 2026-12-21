@@ -1,0 +1,38 @@
+{
+  "id": "production",
+  "description": "Target production state. Activation requires a reviewed environment-specific change and its module verification procedure.",
+  "deploymentPolicy": {
+    "automaticApply": false,
+    "requiredConfiguration": [
+      "networking and DNS",
+      "storage capacity and backup retention",
+      "identity and emergency access",
+      "GPU host ownership mode",
+      "provider credentials, budget, and termination policy"
+    ]
+  },
+  "modules": {
+    "ingress": {"desired": "enabled"},
+    "monitoring": {"desired": "enabled"},
+    "etcd": {"desired": "enabled"},
+    "computeplane": {"desired": "enabled"},
+    "seaweedfs": {"desired": "enabled"},
+    "nfs-csi": {"desired": "enabled"},
+    "velero": {"desired": "enabled"},
+    "gateway": {"desired": "enabled"},
+    "hubble": {"desired": "enabled"},
+    "keycloak": {"desired": "enabled"},
+    "opentelemetry": {"desired": "enabled"},
+    "keda": {"desired": "enabled"},
+    "knative": {"desired": "enabled"},
+    "kserve": {"desired": "enabled"},
+    "bootbox": {"desired": "enabled"},
+    "nvidia-gpu-operator": {"desired": "enabled"},
+    "hami": {"desired": "enabled"},
+    "vast-ai": {"desired": "enabled"},
+    "runpod": {"desired": "enabled"},
+    "cozystack-baremetal": {"desired": "enabled"},
+    "ubuntu": {"desired": "enabled"},
+    "proxmox": {"desired": "enabled"}
+  }
+}
