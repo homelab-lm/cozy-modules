@@ -6,7 +6,7 @@ import subprocess
 
 
 TENANT_ENABLE = {"etcd", "seaweedfs", "computeplane"}
-PACKAGE_ENABLE = {"keda", "nfs-csi", "velero"}
+PACKAGE_ENABLE = {"keda": "cozystack.keda", "nfs-csi": "cozystack.nfs-driver", "velero": "cozystack.velero"}
 
 
 def kubectl(*args):
@@ -16,7 +16,7 @@ def kubectl(*args):
         raise RuntimeError("Kubernetes operation timed out") from error
     if result.returncode:
         raise RuntimeError("Kubernetes rejected the requested operation")
-    return json.loads(result.stdout)
+    return json.loads(result.stdout) if result.stdout.strip() else None
 
 
 def prepare_change(module, operation, client=kubectl):
@@ -31,21 +31,22 @@ def prepare_change(module, operation, client=kubectl):
     if module.id in TENANT_ENABLE:
         args = ["-n", "tenant-root", "tenant.apps.cozystack.io/root"]
         resource = client("get", *args, "-o", "json")
-        field = module.data["activation"]["field"]
+        field = module.id
         if resource["spec"].get(field) is True:
             action["reason"] = "Already enabled."
             return action
         patch = {"spec": {field: True}}
     elif module.id in PACKAGE_ENABLE:
+        requested = [PACKAGE_ENABLE[module.id]]
+        installed = client("get", f"package.cozystack.io/{requested[0]}", "--ignore-not-found", "-o", "json")
+        if installed is not None:
+            action["reason"] = "Native Package already exists; check its reconciliation status."
+            return action
         args = ["package.cozystack.io/cozystack.cozystack-platform"]
         resource = client("get", *args, "-o", "json")
         values = resource["spec"]["components"]["platform"].get("values", {})
         bundles = values.get("bundles", {})
         current = bundles.get("enabledPackages", [])
-        requested = module.data["activation"].get("packages", [])
-        if not requested:
-            action["reason"] = "No native package is declared."
-            return action
         disabled = set(bundles.get("disabledPackages", []))
         if disabled.intersection(requested):
             action["reason"] = "A requested package was explicitly excluded. Review the platform profile."
