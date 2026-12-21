@@ -7,7 +7,8 @@
     "field": "gateway",
     "platformValues": ["gateway.enabled", "gateway.tenantSelectableClasses"]
   },
-  "dependencies": ["ingress", "monitoring"],
+  "dependencies": [],
+  "platformDependencies": ["cozystack.gateway-api-crds", "cozystack.cert-manager", "cozystack.cozystack-engine"],
   "description": "Provides an optional, per-tenant Gateway API endpoint with its own route, certificate, and load balancer address.",
   "source": {
     "owner": "official",
@@ -15,6 +16,10 @@
     "packageSources": ["cozystack.gateway-api-crds", "cozystack.gateway-application"]
   },
   "disableMode": "destructive-uninstall-review",
+  "statusProbe": {
+    "resources": ["TenantGateway", "Gateway", "Service", "Certificate", "HTTPRoute"],
+    "readyConditions": ["TenantGateway Ready", "Gateway Programmed", "Certificate Ready"]
+  },
   "verification": "Create an isolated tenant route, verify the HTTPS response and certificate, then verify an unrelated inherited ingress route remains reachable.",
   "risk": "Gateway activation changes shared route and certificate behavior. Existing ingress traffic is not migrated automatically.",
   "testTier": "runtime"
