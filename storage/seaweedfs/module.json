@@ -9,6 +9,17 @@
   },
   "dependencies": ["ingress", "monitoring"],
   "description": "S3-compatible object storage and COSI bucket classes for a tenant.",
-  "source": "https://cozystack.io/docs/v1.8/operations/services/seaweedfs/",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1.8/operations/services/seaweedfs/",
+    "packageSources": ["cozystack.seaweedfs-application"]
+  },
+  "statusProbe": {
+    "resource": "seaweedfses.apps.cozystack.io",
+    "namespace": "tenant-root",
+    "name": "seaweedfs",
+    "condition": "Ready"
+  },
+  "testTier": "runtime",
   "verification": "Create an isolated Bucket, authenticate through its generated credentials, and complete put, list, get, and delete operations."
 }

@@ -8,6 +8,17 @@
   },
   "dependencies": ["monitoring", "seaweedfs"],
   "description": "Kubernetes backup and recovery using an S3-compatible backup location.",
-  "source": "https://cozystack.io/docs/v1.8/kubernetes/backups-with-velero-addon/",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1.8/kubernetes/backups-with-velero-addon/",
+    "packageSources": ["cozystack.velero"]
+  },
+  "statusProbe": {
+    "resource": "backupstoragelocations.velero.io",
+    "namespace": "cozy-velero",
+    "name": "cozy-seaweedfs",
+    "condition": "Available"
+  },
+  "testTier": "recovery",
   "verification": "Back up an isolated namespace and persistent volume, restore them into a new namespace, and verify the recovered payload checksum."
 }

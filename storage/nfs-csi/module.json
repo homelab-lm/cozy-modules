@@ -8,6 +8,17 @@
   },
   "dependencies": ["networking"],
   "description": "CSI driver for dynamic ReadWriteMany volumes backed by an explicitly configured NFS export.",
-  "source": "https://cozystack.io/docs/v1/storage/nfs/",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1/storage/nfs/",
+    "packageSources": ["cozystack.nfs-driver"]
+  },
+  "statusProbe": {
+    "resource": "helmreleases.helm.toolkit.fluxcd.io",
+    "namespace": "cozy-nfs-driver",
+    "name": "nfs-driver",
+    "condition": "Ready"
+  },
+  "testTier": "runtime",
   "verification": "Use a dedicated StorageClass against an approved NFS export and verify concurrent read/write from two isolated pods."
 }
