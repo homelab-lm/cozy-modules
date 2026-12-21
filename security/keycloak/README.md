@@ -17,3 +17,14 @@ Keep token-based emergency access until browser and API flows are tested. Disabl
 ## Secrets
 
 The bootstrap administrator password, client secrets, and user credentials remain in Kubernetes secrets or the configured secret store. They never belong in this repository or test output.
+
+## Local user provisioning
+
+Run `scripts/provision_miguel.py` only after the official Cozystack OIDC
+configuration has created the `cozy` realm and the
+`cozystack-cluster-admin` group. The script does not create realms and does
+not print bootstrap credentials, user passwords, or access tokens.
+
+Use a local port-forward to `keycloak-http` with the configured Keycloak host
+header. The existing Cozystack administrator kubeconfig and dashboard token
+remain the recovery path while browser login is verified.
