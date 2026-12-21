@@ -1,0 +1,29 @@
+{
+  "id": "knative",
+  "category": "serverless",
+  "scope": "platform",
+  "owner": "adopted",
+  "activation": {
+    "kind": "adopted",
+    "namespace": "knative-serving",
+    "resources": [
+      "services.serving.knative.dev",
+      "configurations.serving.knative.dev",
+      "revisions.serving.knative.dev",
+      "routes.serving.knative.dev"
+    ]
+  },
+  "dependencies": [
+    "ingress",
+    "monitoring"
+  ],
+  "description": "HTTP serverless workloads with revisions, routing, and scale-to-zero.",
+  "source": {
+    "name": "Knative Serving",
+    "version": "1.24.2",
+    "upstream": "https://knative.dev/docs/"
+  },
+  "verification": "Deploy a disposable HTTP service, make a request through Kourier, observe Ready, then verify scale-to-zero.",
+  "disableMode": "manual-adoption",
+  "testTier": "runtime"
+}

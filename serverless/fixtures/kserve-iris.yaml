@@ -1,0 +1,31 @@
+apiVersion: serving.kserve.io/v1alpha1
+kind: ServingRuntime
+metadata:
+  name: sklearn-runtime
+spec:
+  protocolVersions:
+    - v2
+  supportedModelFormats:
+    - name: sklearn
+      version: "1"
+      autoSelect: false
+  containers:
+    - name: kserve-container
+      image: kserve/sklearnserver:v0.21.0
+      args:
+        - --model_name={{.Name}}
+        - --model_dir=/mnt/models
+---
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: iris
+spec:
+  predictor:
+    model:
+      modelFormat:
+        name: sklearn
+        version: "1"
+      protocolVersion: v2
+      runtime: sklearn-runtime
+      storageUri: gs://kfserving-examples/models/sklearn/1.0/model

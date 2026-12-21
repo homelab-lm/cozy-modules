@@ -1,0 +1,24 @@
+{
+  "id": "keda",
+  "category": "serverless",
+  "scope": "platform",
+  "owner": "official",
+  "activation": {
+    "kind": "platform-package",
+    "packages": [
+      "cozystack.keda"
+    ]
+  },
+  "dependencies": [
+    "monitoring"
+  ],
+  "description": "Event-driven autoscaling for workloads using queue, HTTP, and metric triggers.",
+  "source": {
+    "name": "Cozystack package source",
+    "reference": "cozystack.keda",
+    "upstream": "https://keda.sh/"
+  },
+  "verification": "Create a disposable ScaledObject, observe a zero-to-positive replica transition, consume the trigger, and observe scale down.",
+  "disableMode": "destructive-uninstall",
+  "testTier": "runtime"
+}
