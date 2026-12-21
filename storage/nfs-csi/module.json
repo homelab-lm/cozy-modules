@@ -6,7 +6,8 @@
     "kind": "platform-package",
     "packages": ["cozystack.nfs-driver"]
   },
-  "dependencies": ["networking"],
+  "dependencies": [],
+  "requirements": ["cozystack.networking"],
   "description": "CSI driver for dynamic ReadWriteMany volumes backed by an explicitly configured NFS export.",
   "source": {
     "owner": "official",

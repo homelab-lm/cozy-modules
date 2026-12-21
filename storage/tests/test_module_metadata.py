@@ -16,7 +16,7 @@ class StorageMetadataTests(unittest.TestCase):
             self.assertEqual(module["category"], "storage")
             self.assertIn(module["scope"], {"platform", "tenant"})
             self.assertIn(module["activation"]["kind"], VALID_ACTIVATIONS)
-            self.assertTrue(module["dependencies"])
+            self.assertIsInstance(module["dependencies"], list)
             self.assertEqual(module["source"]["owner"], "official")
             self.assertTrue(module["source"]["url"].startswith("https://"))
             self.assertTrue(module["source"]["packageSources"])
