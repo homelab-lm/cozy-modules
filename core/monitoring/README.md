@@ -18,18 +18,17 @@ The stock Monitoring values create 10 GiB metrics, logs, Grafana and Alerta stor
 
 ## Dell lab evidence (2026-12-21)
 
-`nativecentral` was created only with `monitoring: true` and
-`tracingCentral: true`. The Tenant chart generated the Monitoring module,
-`_namespace.tracingCentral: true`, and both central-trace CiliumClusterwide
-NetworkPolicies. Its generated collector accepted 100 OTLP traces; a tenant
-reader credential queried the root central store and returned
-`cozy-modules-native-central-smoke`. A separate tenant without the opt-in
-timed out on the central endpoint (`denied-status=000`).
+`nativecentral` was created with `monitoring: true` and `tracingCentral: true`.
+The Tenant chart generated the Monitoring module, `_namespace.tracingCentral:
+true`, and both central-trace CiliumClusterwideNetworkPolicies. The generated
+Monitoring resource was edited through the supported Tenant-guide workflow to
+use 1 GiB `replicated` metric, log, Grafana and Alerta storage. Its generated
+collector accepted 100 OTLP traces; a tenant reader credential queried the root
+central store and returned `cozy-modules-native-central-smoke`. A separate
+tenant without the opt-in timed out on the central endpoint (`denied-status=000`).
 
-The proof did not require a hand-authored namespace value or a hand-authored
-network policy. The generated Monitoring object was then edited through the
-supported Tenant-guide workflow to use 1 GiB `replicated` metric, log, Grafana
-and Alerta storage. The full independent Monitoring stack remained incomplete:
+The proof used the automatic namespace value and network policies. The full
+independent Monitoring stack remained incomplete:
 at the time of the test the two LINSTOR data pools each had about 1.47 GiB
 free, so remaining replica-2 cache and database claims failed placement. This
 is a lab storage-capacity limit, not a tracing-wiring failure. Do not use this
