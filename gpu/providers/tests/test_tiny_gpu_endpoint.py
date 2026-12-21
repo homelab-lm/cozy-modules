@@ -5,6 +5,7 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from gpu.providers.openai_consumer import InferenceEndpoint, OpenAIConsumer
 from gpu.providers.tiny_gpu_endpoint import EndpointState, make_handler
 
 
@@ -56,6 +57,14 @@ class TinyGpuEndpointTests(unittest.TestCase):
             {"model": "other", "messages": [{"role": "user", "content": "hello"}]},
         )
         self.assertEqual(status, 400)
+
+    def test_direct_consumer_uses_loopback_tunnel_mode(self):
+        consumer = OpenAIConsumer(
+            InferenceEndpoint(self.base_url + "/v1", "tiny-gpu-linear", allow_loopback_http=True),
+            "test-token",
+        )
+        self.assertEqual(consumer.list_models(), ["tiny-gpu-linear"])
+        self.assertEqual(consumer.chat("hello", max_tokens=8).content, "gpu-forward=1.250000")
 
 
 if __name__ == "__main__":
