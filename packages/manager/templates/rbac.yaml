@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cozy-modules-manager
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cozy-modules-manager
+rules:
+  - apiGroups: ["cozystack.io"]
+    resources: ["packages", "packagesources"]
+    verbs: ["get", "list"]
+  - apiGroups: ["cozystack.io"]
+    resources: ["packages"]
+    resourceNames: ["cozystack.cozystack-platform"]
+    verbs: ["patch"]
+  - apiGroups: ["apps.cozystack.io"]
+    resources: ["tenants", "etcds", "ingresses", "monitorings", "seaweedfses", "computeplanes", "gateways"]
+    verbs: ["get", "list"]
+  - apiGroups: ["core.cozystack.io"]
+    resources: ["tenantmodules", "tenantnamespaces"]
+    verbs: ["get", "list"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["nodes", "services", "namespaces"]
+    verbs: ["get", "list"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csidrivers", "storageclasses"]
+    verbs: ["get", "list"]
+  - apiGroups: ["velero.io"]
+    resources: ["backupstoragelocations"]
+    verbs: ["get", "list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cozy-modules-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cozy-modules-manager
+subjects:
+  - kind: ServiceAccount
+    name: cozy-modules-manager
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cozy-modules-manager
+  namespace: tenant-root
+rules:
+  - apiGroups: ["apps.cozystack.io"]
+    resources: ["tenants"]
+    resourceNames: ["root"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cozy-modules-manager
+  namespace: tenant-root
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cozy-modules-manager
+subjects:
+  - kind: ServiceAccount
+    name: cozy-modules-manager
+    namespace: {{ .Release.Namespace }}

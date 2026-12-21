@@ -20,7 +20,7 @@ ACTIVATION_KINDS = {
     "external",
 }
 SCOPES = {"platform", "tenant", "tenant-kubernetes", "external"}
-KUBERNETES_NAME = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+DNS_LABEL = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 PROBE_KINDS = {
     "backup-storage-location": "backupstoragelocations.velero.io",
     "csi-driver": "csidrivers.storage.k8s.io",
@@ -423,8 +423,20 @@ def _validate_typed_probes(probes: list[dict[str, Any]], path: Path) -> list[str
         kind, name, namespace = probe.get("kind"), probe.get("name"), probe.get("namespace")
         if kind not in PROBE_KINDS:
             errors.append(f"{path}: statusProbe kind must be one of {', '.join(sorted(PROBE_KINDS))}")
-        if not isinstance(name, str) or not KUBERNETES_NAME.fullmatch(name):
-            errors.append(f"{path}: statusProbe name must be a Kubernetes name")
-        if namespace is not None and (not isinstance(namespace, str) or not KUBERNETES_NAME.fullmatch(namespace)):
-            errors.append(f"{path}: statusProbe namespace must be a Kubernetes name")
+        if not _is_dns_subdomain(name):
+            errors.append(f"{path}: statusProbe name must be a Kubernetes DNS subdomain")
+        if namespace is not None and not _is_dns_label(namespace):
+            errors.append(f"{path}: statusProbe namespace must be a Kubernetes DNS label")
     return errors
+
+
+def _is_dns_label(value: Any) -> bool:
+    return isinstance(value, str) and len(value) <= 63 and bool(DNS_LABEL.fullmatch(value))
+
+
+def _is_dns_subdomain(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) <= 253
+        and all(_is_dns_label(label) for label in value.split("."))
+    )

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cozy-modules-manager
+description: Private administrator interface for native infrastructure module planning and activation.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
