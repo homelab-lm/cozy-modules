@@ -12,4 +12,6 @@ Pods after preserving any explicitly requested volume.
 
 The launch process records a lease before waiting for readiness. A retry keeps
 the same RunPod request ID and reconciles by provider resource ID and label
-before issuing another create request.
+before issuing another create request. Run `python -m gpu.providers.reaper
+--journal private-leases.jsonl` from an independent scheduler for a dry run.
+Add `--execute` and the provider credential paths only after reviewing output.

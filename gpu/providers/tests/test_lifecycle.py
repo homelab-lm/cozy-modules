@@ -18,6 +18,7 @@ from gpu.providers.lifecycle import (
     read_secret,
 )
 from gpu.providers.account import RunPodAccountAccess
+from gpu.providers.reaper import Lease, due, execute_due
 
 
 class Response:
@@ -70,17 +71,33 @@ class LifecycleTests(unittest.TestCase):
     def test_vast_launch_and_destroy_require_confirmation(self):
         transport, opener = self.transport({})
         opener.open.side_effect = [
+            Response({"instances": []}),
             Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
             Response({"success": True, "new_contract": 42}),
         ]
         self.assertEqual(VastAdapter(transport).launch(7, self.spec, environment="-p 8000:8000"), 42)
-        request = opener.open.call_args_list[1].args[0]
+        request = opener.open.call_args_list[2].args[0]
         self.assertEqual(request.get_method(), "PUT")
         self.assertTrue(request.full_url.endswith("/api/v0/asks/7/"))
         self.assertEqual(json.loads(request.data)["env"], "-p 8000:8000")
         transport, opener = self.transport({"success": True})
         VastAdapter(transport).destroy(42)
         self.assertEqual(opener.open.call_args.args[0].get_method(), "DELETE")
+
+    def test_vast_launch_returns_existing_labeled_resource_without_mutation(self):
+        transport, opener = self.transport({"instances": [{"id": 42, "label": self.spec.name}]})
+        self.assertEqual(VastAdapter(transport).launch(7, self.spec), 42)
+        self.assertEqual(opener.open.call_count, 1)
+
+    def test_vast_uncertain_create_reconciles_labeled_resource(self):
+        transport, opener = self.transport({})
+        opener.open.side_effect = [
+            Response({"instances": []}),
+            Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
+            ProviderError("connection lost"),
+            Response({"instances": [{"id": 43, "label": self.spec.name}]}),
+        ]
+        self.assertEqual(VastAdapter(transport).launch(7, self.spec), 43)
 
     def test_runpod_launch_uses_idempotency_and_stop_at(self):
         transport, opener = self.transport({"id": "abc123"}, RUNPOD_ORIGIN)
@@ -132,6 +149,22 @@ class LifecycleTests(unittest.TestCase):
         opener.open.side_effect = HTTPError("https://provider.invalid", 400, "Bad", {}, io.BytesIO(b'{"message":"token bad"}'))
         with self.assertRaisesRegex(ProviderError, r"HTTP 400\."):
             JsonTransport("https://provider.invalid", "secret", opener).request("GET", "/bad")
+
+    def test_reaper_never_destroys_future_or_mismatched_leases(self):
+        now = __import__("datetime").datetime(2026, 12, 21, tzinfo=__import__("datetime").timezone.utc)
+        lease = Lease("vast", 7, "cozy-modules-test", now)
+        destroyed = []
+        results = execute_due(
+            [lease],
+            now,
+            lambda unused: {"id": 7, "label": "other"},
+            destroyed.append,
+            True,
+        )
+        self.assertEqual(results[0]["status"], "label-mismatch")
+        self.assertEqual(destroyed, [])
+        future = Lease("runpod", "abc", "cozy-modules-test", now.replace(year=2027))
+        self.assertEqual(due([future], now), [])
 
 
 if __name__ == "__main__":

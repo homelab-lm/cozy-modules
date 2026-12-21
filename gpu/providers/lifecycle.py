@@ -187,6 +187,9 @@ class VastAdapter:
         spec.validate()
         if not isinstance(offer_id, int) or offer_id <= 0:
             raise ProviderError("Offer ID must be positive.")
+        existing = self._find_labeled_instance(spec.name)
+        if existing is not None:
+            return existing
         current = next((offer for offer in self.search_offers(spec) if offer.get("id") == offer_id), None)
         if current is None or current.get("gpu_name") != spec.gpu:
             raise ProviderError("The selected Vast offer is no longer available for this GPU.")
@@ -204,7 +207,13 @@ class VastAdapter:
             "onstart": onstart,
             "cancel_unavail": True,
         }
-        data = self.transport.request("PUT", f"/api/v0/asks/{offer_id}/", body=payload)
+        try:
+            data = self.transport.request("PUT", f"/api/v0/asks/{offer_id}/", body=payload)
+        except ProviderError:
+            existing = self._find_labeled_instance(spec.name)
+            if existing is not None:
+                return existing
+            raise
         instance_id = data.get("new_contract")
         if data.get("success") is not True or not isinstance(instance_id, int):
             raise ProviderError("Vast did not confirm instance creation.")
@@ -232,6 +241,16 @@ class VastAdapter:
     def _require_id(instance_id: int) -> None:
         if not isinstance(instance_id, int) or instance_id <= 0:
             raise ProviderError("Instance ID must be positive.")
+
+    def _find_labeled_instance(self, label: str) -> int | None:
+        matches = [row.get("id") for row in self.list_instances() if row.get("label") == label]
+        if len(matches) > 1:
+            raise ProviderError("More than one Vast instance has the requested label.")
+        if matches and isinstance(matches[0], int) and matches[0] > 0:
+            return matches[0]
+        if matches:
+            raise ProviderError("Labeled Vast instance has an invalid ID.")
+        return None
 
 
 class RunPodAdapter:
