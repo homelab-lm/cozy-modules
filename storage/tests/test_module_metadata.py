@@ -21,6 +21,7 @@ class StorageMetadataTests(unittest.TestCase):
             self.assertTrue(module["source"]["url"].startswith("https://"))
             self.assertTrue(module["source"]["packageSources"])
             self.assertIn("statusProbe", module)
+            self.assertIn(module["statusProbe"]["kind"], {"tenant-module", "helm-release"})
 
 
 if __name__ == "__main__":

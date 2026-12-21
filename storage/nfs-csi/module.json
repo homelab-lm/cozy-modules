@@ -14,7 +14,7 @@
     "packageSources": ["cozystack.nfs-driver"]
   },
   "statusProbe": {
-    "resource": "helmreleases.helm.toolkit.fluxcd.io",
+    "kind": "helm-release",
     "namespace": "cozy-nfs-driver",
     "name": "nfs-driver",
     "condition": "Ready"

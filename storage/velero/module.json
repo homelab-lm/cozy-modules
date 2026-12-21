@@ -14,10 +14,10 @@
     "packageSources": ["cozystack.velero"]
   },
   "statusProbe": {
-    "resource": "backupstoragelocations.velero.io",
+    "kind": "helm-release",
     "namespace": "cozy-velero",
-    "name": "cozy-seaweedfs",
-    "condition": "Available"
+    "name": "velero",
+    "condition": "Ready"
   },
   "testTier": "recovery",
   "verification": "Back up an isolated namespace and persistent volume, restore them into a new namespace, and verify the recovered payload checksum."

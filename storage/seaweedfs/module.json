@@ -15,7 +15,7 @@
     "packageSources": ["cozystack.seaweedfs-application"]
   },
   "statusProbe": {
-    "resource": "seaweedfses.apps.cozystack.io",
+    "kind": "tenant-module",
     "namespace": "tenant-root",
     "name": "seaweedfs",
     "condition": "Ready"
