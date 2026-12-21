@@ -11,15 +11,16 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import stat
-from typing import Any, Callable
+from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from uuid import uuid4
 
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_TEST_BUDGET_USD = 20.0
+VAST_ORIGIN = "https://console.vast.ai"
+RUNPOD_ORIGIN = "https://api.runpod.io"
 
 
 class ProviderError(RuntimeError):
@@ -79,6 +80,9 @@ def read_secret(path: str | Path) -> str:
 class JsonTransport:
     def __init__(self, origin: str, token: str, opener: Any | None = None):
         self.origin = origin.rstrip("/")
+        parsed = urlparse(self.origin)
+        if parsed.scheme != "https" or parsed.path or parsed.params or parsed.query or parsed.fragment:
+            raise ProviderError("Provider origin must be an HTTPS origin.")
         self.token = token
         self.opener = opener or build_opener(NoRedirect())
 
@@ -89,7 +93,7 @@ class JsonTransport:
         body: dict[str, Any] | None = None,
         query: dict[str, Any] | None = None,
         idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> Any:
         url = self.origin + path
         if query:
             url += "?" + urlencode(query)
@@ -122,7 +126,7 @@ class JsonTransport:
             data = json.loads(raw)
         except ValueError as error:
             raise ProviderError("Provider returned invalid JSON.") from error
-        if not isinstance(data, dict):
+        if not isinstance(data, (dict, list)):
             raise ProviderError("Provider returned an unexpected JSON response.")
         return data
 
@@ -146,6 +150,8 @@ class VastAdapter:
     """Vast instance lifecycle using only documented instance endpoints."""
 
     def __init__(self, transport: JsonTransport):
+        if transport.origin != VAST_ORIGIN:
+            raise ProviderError("Vast adapter requires the official HTTPS origin.")
         self.transport = transport
 
     def list_instances(self) -> list[dict[str, Any]]:
@@ -177,18 +183,25 @@ class VastAdapter:
             raise ProviderError("Vast response did not include offers.")
         return [row for row in rows if isinstance(row, dict)]
 
-    def launch(self, offer_id: int, spec: RentalSpec) -> int:
+    def launch(self, offer_id: int, spec: RentalSpec, *, environment: str = "", onstart: str = "") -> int:
         spec.validate()
         if not isinstance(offer_id, int) or offer_id <= 0:
             raise ProviderError("Offer ID must be positive.")
+        current = next((offer for offer in self.search_offers(spec) if offer.get("id") == offer_id), None)
+        if current is None or current.get("gpu_name") != spec.gpu:
+            raise ProviderError("The selected Vast offer is no longer available for this GPU.")
+        if not isinstance(current.get("dph_total"), (int, float)) or current["dph_total"] > spec.limits.max_hourly_usd:
+            raise ProviderError("The selected Vast offer no longer meets the price cap.")
+        if len(environment) > 2048 or len(onstart) > 4048 or "\x00" in environment or "\x00" in onstart:
+            raise ProviderError("Vast launch settings exceed the provider limits.")
         payload = {
             "client_id": "me",
             "image": spec.image,
             "disk": spec.disk_gb,
             "label": spec.name,
             "runtype": "ssh_direct",
-            "env": {},
-            "onstart": "",
+            "env": environment,
+            "onstart": onstart,
             "cancel_unavail": True,
         }
         data = self.transport.request("PUT", f"/api/v0/asks/{offer_id}/", body=payload)
@@ -209,21 +222,6 @@ class VastAdapter:
         if data.get("success") is not True:
             raise ProviderError("Vast did not confirm instance deletion.")
 
-    def execute(self, instance_id: int, command: str) -> str:
-        """Start a bounded remote command and return its provider result URL."""
-        self._require_id(instance_id)
-        if not command or len(command) > 512 or "\n" in command:
-            raise ProviderError("Command must be a single line of at most 512 characters.")
-        data = self.transport.request(
-            "PUT",
-            f"/api/v0/instances/command/{instance_id}",
-            body={"command": command},
-        )
-        url = data.get("result_url")
-        if not isinstance(url, str) or not url.startswith("https://"):
-            raise ProviderError("Vast did not return a safe command result URL.")
-        return url
-
     def _state(self, instance_id: int, state: str) -> None:
         self._require_id(instance_id)
         data = self.transport.request("PUT", f"/api/v0/instances/{instance_id}/", body={"state": state})
@@ -240,6 +238,8 @@ class RunPodAdapter:
     """RunPod v2 Pod lifecycle with an idempotency key on creation."""
 
     def __init__(self, transport: JsonTransport):
+        if transport.origin != RUNPOD_ORIGIN:
+            raise ProviderError("RunPod adapter requires the official HTTPS origin.")
         self.transport = transport
 
     def list_pods(self) -> list[dict[str, Any]]:
@@ -249,27 +249,18 @@ class RunPodAdapter:
             return [row for row in rows if isinstance(row, dict)]
         raise ProviderError("RunPod response did not include a Pod list.")
 
-    def list_ssh_keys(self) -> list[str]:
-        data = self.transport.request("GET", "/v2/account/ssh-keys")
-        keys = data.get("keys")
-        if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
-            raise ProviderError("RunPod response did not include SSH keys.")
-        return keys
-
-    def replace_ssh_keys(self, keys: list[str]) -> None:
-        if not keys or len(keys) > 20 or any(not key.startswith("ssh-") or "\n" in key for key in keys):
-            raise ProviderError("SSH key replacement must contain valid public keys.")
-        self.transport.request("PUT", "/v2/account/ssh-keys", body={"keys": keys})
-
     def launch(
         self,
         spec: RentalSpec,
         *,
+        request_id: str,
         start_ssh: bool = False,
         command: str | None = None,
         ports: tuple[str, ...] = (),
     ) -> str:
         spec.validate()
+        if len(request_id) < 8 or len(request_id) > 128 or not request_id.replace("-", "").isalnum():
+            raise ProviderError("Request ID must be a stable alphanumeric identifier.")
         payload = {
             "name": spec.name,
             "image": spec.image,
@@ -293,7 +284,7 @@ class RunPodAdapter:
             "POST",
             "/v2/pods",
             body=payload,
-            idempotency_key=str(uuid4()),
+            idempotency_key=request_id,
         )
         pod_id = data.get("id", data.get("pod", {}).get("id"))
         if not isinstance(pod_id, str) or not pod_id:

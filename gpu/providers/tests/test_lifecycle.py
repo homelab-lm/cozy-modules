@@ -11,10 +11,13 @@ from gpu.providers.lifecycle import (
     ProviderError,
     RentalLimits,
     RentalSpec,
+    RUNPOD_ORIGIN,
     RunPodAdapter,
+    VAST_ORIGIN,
     VastAdapter,
     read_secret,
 )
+from gpu.providers.account import RunPodAccountAccess
 
 
 class Response:
@@ -46,10 +49,10 @@ class LifecycleTests(unittest.TestCase):
             limits=RentalLimits(max_hourly_usd=0.50, max_total_usd=1.0, ttl_minutes=30),
         )
 
-    def transport(self, payload):
+    def transport(self, payload, origin=VAST_ORIGIN):
         opener = Mock()
         opener.open.return_value = Response(payload)
-        return JsonTransport("https://provider.invalid", "secret", opener), opener
+        return JsonTransport(origin, "secret", opener), opener
 
     def test_rejects_budget_that_exceeds_total(self):
         limits = RentalLimits(max_hourly_usd=20, max_total_usd=1, ttl_minutes=60)
@@ -65,25 +68,24 @@ class LifecycleTests(unittest.TestCase):
         self.assertNotIn("secret", url)
 
     def test_vast_launch_and_destroy_require_confirmation(self):
-        transport, opener = self.transport({"success": True, "new_contract": 42})
-        self.assertEqual(VastAdapter(transport).launch(7, self.spec), 42)
-        request = opener.open.call_args.args[0]
+        transport, opener = self.transport({})
+        opener.open.side_effect = [
+            Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
+            Response({"success": True, "new_contract": 42}),
+        ]
+        self.assertEqual(VastAdapter(transport).launch(7, self.spec, environment="-p 8000:8000"), 42)
+        request = opener.open.call_args_list[1].args[0]
         self.assertEqual(request.get_method(), "PUT")
         self.assertTrue(request.full_url.endswith("/api/v0/asks/7/"))
+        self.assertEqual(json.loads(request.data)["env"], "-p 8000:8000")
         transport, opener = self.transport({"success": True})
         VastAdapter(transport).destroy(42)
         self.assertEqual(opener.open.call_args.args[0].get_method(), "DELETE")
 
-    def test_vast_execution_accepts_only_bounded_single_line_commands(self):
-        transport, _ = self.transport({"result_url": "https://logs.invalid/result"})
-        self.assertEqual(VastAdapter(transport).execute(42, "nvidia-smi"), "https://logs.invalid/result")
-        with self.assertRaises(ProviderError):
-            VastAdapter(transport).execute(42, "first\nsecond")
-
     def test_runpod_launch_uses_idempotency_and_stop_at(self):
-        transport, opener = self.transport({"id": "abc123"})
+        transport, opener = self.transport({"id": "abc123"}, RUNPOD_ORIGIN)
         self.assertEqual(
-            RunPodAdapter(transport).launch(self.spec, start_ssh=True, command="sleep infinity", ports=("8000/http",)),
+            RunPodAdapter(transport).launch(self.spec, request_id="runpod-test-1", start_ssh=True, command="sleep infinity", ports=("8000/http",)),
             "abc123",
         )
         request = opener.open.call_args.args[0]
@@ -98,19 +100,19 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(payload["ports"], ["22/tcp", "8000/http"])
 
     def test_runpod_rejects_unexpected_pod_identifier(self):
-        transport, _ = self.transport({})
+        transport, _ = self.transport({}, RUNPOD_ORIGIN)
         with self.assertRaises(ProviderError):
             RunPodAdapter(transport).destroy("../other")
 
     def test_runpod_accepts_empty_delete_response(self):
         opener = Mock()
         opener.open.return_value = EmptyResponse()
-        RunPodAdapter(JsonTransport("https://provider.invalid", "secret", opener)).destroy("abc123")
+        RunPodAdapter(JsonTransport(RUNPOD_ORIGIN, "secret", opener)).destroy("abc123")
 
     def test_runpod_ssh_key_replacement_rejects_invalid_key(self):
-        transport, _ = self.transport({})
+        transport, _ = self.transport({}, RUNPOD_ORIGIN)
         with self.assertRaises(ProviderError):
-            RunPodAdapter(transport).replace_ssh_keys(["not a public key"])
+            RunPodAccountAccess(transport).replace_ssh_keys(["not a public key"])
 
     def test_secret_reader_enforces_private_mode(self):
         with tempfile.TemporaryDirectory() as directory:
