@@ -11,7 +11,9 @@ Recorded against `admin@cozy-vlab-dell` on December 21, 2026.
 | Route | Root HTTPRoute accepted and backend reference resolved |
 | HTTPS request | Returned `gateway-root-smoke` through the Gateway address |
 | Certificate | Development root CA and wildcard SAN for the root tenant domain |
+| Inherited child route | Authorized `tenant-gatewayinherit` route was Accepted and returned `gateway-inherited-smoke` through the root Gateway |
+| Unattached child route | `tenant-gatewayother` route was rejected with `NotAllowedByListeners` |
 
 The dashboard and API remained on the existing ingress controller during this test. Gateway API platform publishing was not enabled.
 
-The inherited child-tenant route test exposed an attachment rule: the child namespace was not in the root Gateway's allowed namespace selector. The isolated child tenant was removed after the finding. The manager records this as a separate attachment-configuration test rather than treating root Gateway success as child-route evidence.
+The inherited child route needs an explicit namespace in `gateway.attachedNamespaces`. The test temporarily appended `tenant-gatewayinherit`, waited for the root Gateway's `TenantGateway` controller to label that namespace, and restored the exact previous attachment list after the proof. Both child tenants and their namespaces were removed after the test.
