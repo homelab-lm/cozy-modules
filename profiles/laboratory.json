@@ -1,5 +1,32 @@
 {
   "id": "laboratory",
-  "description": "Desired state for the Cozystack laboratory after each module is approved.",
-  "modules": {}
+  "description": "Desired laboratory state. Every change remains individually reviewed and runtime verification remains separate.",
+  "deploymentPolicy": {
+    "automaticApply": false,
+    "purpose": "Validate small, reversible module changes before production adoption."
+  },
+  "modules": {
+    "ingress": {"desired": "enabled"},
+    "monitoring": {"desired": "enabled"},
+    "etcd": {"desired": "enabled"},
+    "computeplane": {"desired": "enabled"},
+    "seaweedfs": {"desired": "enabled"},
+    "nfs-csi": {"desired": "enabled"},
+    "velero": {"desired": "enabled"},
+    "gateway": {"desired": "enabled"},
+    "hubble": {"desired": "enabled"},
+    "keycloak": {"desired": "enabled"},
+    "opentelemetry": {"desired": "enabled"},
+    "keda": {"desired": "enabled"},
+    "knative": {"desired": "enabled"},
+    "kserve": {"desired": "enabled"},
+    "vast-ai": {"desired": "enabled"},
+    "runpod": {"desired": "enabled"},
+    "bootbox": {"desired": "disabled"},
+    "nvidia-gpu-operator": {"desired": "disabled"},
+    "hami": {"desired": "disabled"},
+    "cozystack-baremetal": {"desired": "disabled"},
+    "ubuntu": {"desired": "disabled"},
+    "proxmox": {"desired": "disabled"}
+  }
 }
