@@ -1,0 +1,69 @@
+# Core runtime evidence
+
+Date: 2026-12-21
+
+## Scope
+
+This evidence covers the approved activation of the root tenant `etcd` and
+`computeplane` flags in the Cozystack laboratory. It excludes BootBox because
+no isolated physical PXE host was assigned.
+
+## Applied configuration
+
+The existing `tenant-root/tenant-root` HelmRelease was patched through the
+native tenant values path with these additions:
+
+```yaml
+etcd: true
+computeplane: true
+```
+
+The existing root values for Ingress, Monitoring, SeaweedFS, scheduling, and
+resource quotas were preserved.
+
+## Etcd
+
+- `tenant-root/etcd` installed successfully.
+- The generated `Etcd` application reported Ready.
+- The `etcd` EtcdCluster reported `Available=True` and `Degraded=False`.
+- Three etcd member pods were Running and Ready.
+- Three 4 GiB LINSTOR-backed member PVCs were Bound.
+
+The HelmRelease later reported `Ready=False` because its monitoring scrape
+dependency, `cozy-victoria-metrics-operator/victoria-metrics-operator`, was
+waiting for a concurrent Cilium reconciliation. This is a dependency status,
+not evidence of an unhealthy etcd quorum. Do not mark the release fully
+accepted until Cilium and the Victoria Metrics Operator return Ready.
+
+## ComputePlane
+
+- `tenant-root/computeplane`, `computeplane-cluster`, and the default `md0`
+  node-pool HelmReleases installed successfully.
+- The generated ComputePlane application reported Ready.
+- Its dedicated EtcdCluster reported `Available=True` and `Degraded=False`.
+- The ComputePlane control-plane deployment reached two available replicas.
+- The default `md0` pool began at zero workers and created a KubeVirt worker
+  only after a pending workload requested capacity.
+
+### Disposable workload test
+
+1. Accessed the ComputePlane API through a temporary local port-forward.
+2. Created the `cozy-modules-cp-test` namespace inside ComputePlane.
+3. Created `readiness-test` with 50m CPU and 64Mi memory requests.
+4. Observed the KubeVirt worker reach Kubernetes Ready.
+5. Observed `readiness-test` reach one Ready and Available replica.
+6. Deleted the test namespace and confirmed it no longer existed.
+
+The autoscaler had requested a second worker during the transient rollout.
+Its scale-down is controller-owned and must be observed before treating the
+post-test capacity baseline as stable.
+
+## Remaining gates
+
+- Wait for the concurrent Cilium change and its Victoria Metrics dependency to
+  return Ready before accepting the Etcd HelmRelease.
+- Observe ComputePlane autoscaler convergence after deletion of the test
+  namespace.
+- Do not expose the internal ComputePlane admin kubeconfig or its API service.
+- Keep BootBox at static configuration review until a dedicated provisioning
+  VLAN and approved physical test machine are available.
