@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "root-service": {"state": "enabled", "healthy": true, "evidence": "tenant module Ready"},
+    "backup-service": {"state": "disabled", "healthy": false}
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "v1alpha1",
+  "id": "etcd",
+  "category": "core",
+  "scope": "tenant",
+  "activation": {
+    "kind": "tenant-flag",
+    "field": "etcd",
+    "resource": "apps.cozystack.io/v1alpha1 Tenant",
+    "default": false
+  },
+  "dependencies": [],
+  "description": "Provides an optional shared etcd service for tenant workloads that explicitly require it.",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/applications/tenant/",
+    "version": "1.8.0"
+  },
+  "verification": {
+    "readiness": "The generated tenant etcd application reports Ready and all members are healthy.",
+    "functional": "A disposable client writes, reads and removes one isolated key through the tenant service.",
+    "evidence": [
+      "kubectl -n tenant-root get etcds.apps.cozystack.io",
+      "kubectl -n tenant-root get pods -l app.kubernetes.io/name=etcd",
+      "Record the disposable client result without recording credentials or payloads."
+    ]
+  },
+  "safety": {
+    "changeWindow": true,
+    "rollback": "Remove only the disposable test key. Keep the service enabled until workload dependencies and retention requirements are reviewed.",
+    "notes": "Tenant Kubernetes clusters in Cozystack 1.8 use their own etcd and do not require this service."
+  }
+}
