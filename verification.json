@@ -7,7 +7,7 @@
     "etcd": {"result": "Functional", "summary": "Three healthy members; TLS-authenticated put, get, delete and absent-key check passed."},
     "gateway": {"result": "Root route functional", "summary": "Root Gateway was Programmed; a disposable HTTPS route returned the expected response. Child attachment remains a separate configuration check."},
     "hami": {"result": "Hardware pending", "summary": "Requires a GPU-backed tenant Kubernetes worker and real fractional allocation tests."},
-    "hubble": {"result": "Flow metrics verified", "summary": "Relay and UI available; TLS peers connected to all 11 nodes and live forwarded/dropped flow metrics were returned. Isolated policy testing is separate."},
+    "hubble": {"result": "Functional", "summary": "Relay/UI available, TLS peers connected, and isolated allowed/denied requests produced matching FORWARDED and DROPPED flow observations."},
     "ingress": {"result": "Functional", "summary": "Existing platform HTTPS routes remain reachable."},
     "keda": {"result": "Functional", "summary": "A real RabbitMQ event scaled a worker from zero to one and back to zero."},
     "keycloak": {"result": "Pending", "summary": "Native package and OIDC identity/RBAC verification are in progress."},
@@ -22,6 +22,6 @@
     "seaweedfs": {"result": "Functional", "summary": "An isolated S3 bucket passed put, list, get and delete; endpoint TLS was verified with the development CA."},
     "ubuntu": {"result": "Hardware pending", "summary": "Requires an Ubuntu GPU host with matching drivers and container runtime."},
     "vast-ai": {"result": "Lifecycle functional", "summary": "GPU instance creation/removal passed. Runtime attempts failed to establish inference; final verified offers disappeared before purchase. No active test rental remains."},
-    "velero": {"result": "Restore verified", "summary": "CSI backup restored data into a new LINSTOR volume and the payload checksum matched. Dedicated backup location remains configured."}
+    "velero": {"result": "Restore verified", "summary": "CSI backup restored data into a new LINSTOR volume and the payload checksum matched. Both backup locations reported Available with CA trust configured."}
   }
 }
