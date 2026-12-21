@@ -32,3 +32,19 @@ KServe ingress creation is disabled in the live configuration. The ready
 status URL was not externally routed and returned 404 through Kourier. The
 runtime proof uses the predictor Service instead. This verifies CPU inference
 only.
+
+## KEDA
+
+- The official cozystack.keda Package with the default variant reconciled Ready.
+- Its HelmRelease and the operator, admission webhook, and metrics API
+  Deployments became Ready.
+- A disposable RabbitMQ queue received one message.
+- A KEDA ScaledObject became Ready and Active, then scaled a worker Deployment
+  from zero to one replica.
+- Purging the queue returned the Deployment from one replica to zero after the
+  configured cooldown.
+
+The laboratory DNS does not resolve the generic cluster.local suffix. The
+disposable ScaledObject therefore used the RabbitMQ Service ClusterIP after
+recording the failed DNS lookup. This did not modify any platform DNS,
+networking, or application configuration.
