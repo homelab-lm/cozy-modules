@@ -10,7 +10,7 @@ spec:
         autoscaling.knative.dev/max-scale: "2"
     spec:
       containers:
-        - image: gcr.io/knative-samples/helloworld-go:latest
+        - image: gcr.io/knative-samples/helloworld-go@sha256:ec6672b354dc9db37b221ee76fea62147d0450028208aa964011f685b1e0a3e3
           env:
             - name: TARGET
               value: Cozy Modules

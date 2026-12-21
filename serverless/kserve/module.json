@@ -12,9 +12,7 @@
       "clusterservingruntimes.serving.kserve.io"
     ]
   },
-  "dependencies": [
-    "monitoring"
-  ],
+  "dependencies": [],
   "description": "Declarative model serving. Standard deployments are enabled in the current laboratory.",
   "source": {
     "name": "KServe",
@@ -22,6 +20,16 @@
     "upstream": "https://kserve.github.io/website/"
   },
   "verification": "Deploy an isolated CPU Iris predictor with a namespaced ServingRuntime and send an Open Inference Protocol request.",
+  "statusProbe": {
+    "resources": [
+      {
+        "kind": "deployment",
+        "name": "kserve-controller-manager",
+        "namespace": "kserve",
+        "condition": "Available"
+      }
+    ]
+  },
   "disableMode": "manual-adoption",
   "testTier": "runtime"
 }

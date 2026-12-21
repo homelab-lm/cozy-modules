@@ -14,6 +14,7 @@ REQUIRED = {
     "description",
     "source",
     "verification",
+    "statusProbe",
     "disableMode",
     "testTier",
 }
@@ -32,6 +33,7 @@ class ModuleMetadataTests(unittest.TestCase):
             self.assertIn(data["activation"]["kind"], {"platform-package", "adopted"})
             self.assertIsInstance(data["dependencies"], list)
             self.assertTrue(data["verification"])
+            self.assertIsInstance(data["statusProbe"], dict)
 
     def test_adopted_modules_cannot_claim_automatic_uninstall(self):
         for path in (ROOT / "serverless").glob("*/module.json"):

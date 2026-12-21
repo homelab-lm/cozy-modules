@@ -11,7 +11,7 @@ spec:
       autoSelect: false
   containers:
     - name: kserve-container
-      image: kserve/sklearnserver:v0.21.0
+      image: kserve/sklearnserver@sha256:0c370444e4afa20d8f46e902707d14c5e3296033552cb50ad1cc666ef11e9f0a
       args:
         - --model_name={{.Name}}
         - --model_dir=/mnt/models
