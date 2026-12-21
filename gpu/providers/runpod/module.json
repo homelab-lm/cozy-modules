@@ -1,0 +1,17 @@
+{
+  "id": "runpod",
+  "category": "gpu-provider",
+  "scope": "external",
+  "activation": {
+    "kind": "external",
+    "credentialRef": "runpod-key",
+    "maximumTestBudgetUsd": 20
+  },
+  "dependencies": [],
+  "description": "Manages capped RunPod GPU Pods and records their endpoint state.",
+  "source": {
+    "owner": "RunPod",
+    "url": "https://docs.runpod.io/pods/manage-pods"
+  },
+  "verification": "Use a labeled Pod with stopAt to run nvidia-smi and a minimal CUDA inference, then terminate it."
+}

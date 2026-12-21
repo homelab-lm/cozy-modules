@@ -1,0 +1,16 @@
+{
+  "id": "proxmox",
+  "category": "gpu-provider",
+  "scope": "external",
+  "activation": {
+    "kind": "external",
+    "mode": "vm-pci-passthrough-or-host-device-policy"
+  },
+  "dependencies": [],
+  "description": "Tracks GPU access delivered through Proxmox virtual machines or separately governed containers.",
+  "source": {
+    "owner": "Proxmox Server Solutions GmbH",
+    "url": "https://pve.proxmox.com/pve-docs/pve-admin-guide.html"
+  },
+  "verification": "Verify IOMMU, guest GPU visibility, CUDA inference, and restart behavior for the chosen guest path."
+}
