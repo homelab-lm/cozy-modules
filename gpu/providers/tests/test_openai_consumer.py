@@ -54,6 +54,13 @@ class OpenAIConsumerTests(unittest.TestCase):
             with self.assertRaises(ProviderError):
                 self.endpoint(url).validate()
 
+    def test_allows_http_only_for_explicit_loopback_tunnel(self):
+        InferenceEndpoint("http://127.0.0.1:8000/v1", "tiny-model", True).validate()
+        with self.assertRaises(ProviderError):
+            InferenceEndpoint("http://127.0.0.1:8000/v1", "tiny-model").validate()
+        with self.assertRaises(ProviderError):
+            InferenceEndpoint("http://10.0.0.5:8000/v1", "tiny-model", True).validate()
+
     def test_redacts_token_like_http_errors(self):
         opener = Mock()
         opener.open.side_effect = HTTPError(
