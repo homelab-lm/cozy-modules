@@ -16,7 +16,7 @@
     "monitoring": {"result": "Functional", "summary": "Existing Grafana and cluster metrics are reachable; the monitoring stack remains active."},
     "nfs-csi": {"result": "Functional", "summary": "A disposable NFSv4 export on the lab VLAN supported a dynamically provisioned RWX PVC; two non-root pods verified matching data."},
     "nvidia-gpu-operator": {"result": "Hardware pending", "summary": "No GPU resources are allocatable in the Dell VM laboratory."},
-    "opentelemetry": {"result": "Root tracing functional", "summary": "OTLP/HTTP traces were received and sampled spans queried from VictoriaTraces. Child-tenant isolation is still being verified."},
+    "opentelemetry": {"result": "Root and child central tracing functional", "summary": "OTLP/HTTP traces reached the root store. A constrained child collector wrote through its tenant-scoped central identity, queried only its own service, and an unrelated tenant was denied."},
     "proxmox": {"result": "Hardware pending", "summary": "Requires a GPU host and VM PCI passthrough or scoped CT device access."},
     "runpod": {"result": "GPU functional", "summary": "An RTX 4090 ran a PyTorch CUDA forward pass through a provider HTTPS endpoint. Rental was terminated."},
     "seaweedfs": {"result": "Functional", "summary": "An isolated S3 bucket passed put, list, get and delete; endpoint TLS was verified with the development CA."},
