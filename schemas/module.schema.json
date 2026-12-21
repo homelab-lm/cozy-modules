@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cozy Module",
+  "type": "object",
+  "required": ["id", "category", "scope", "activation", "dependencies", "description", "source", "verification"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "category": {"type": "string", "minLength": 1},
+    "scope": {"enum": ["platform", "tenant", "tenant-kubernetes", "external"]},
+    "activation": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["tenant-flag", "platform-package", "platform-value", "monitoring-value", "tenant-addon", "adopted", "external"]},
+        "requiresApproval": {"type": "boolean"}
+      }
+    },
+    "dependencies": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "description": {"type": "string", "minLength": 1},
+    "source": {"type": "object"},
+    "verification": {"type": "string", "minLength": 1},
+    "statusProbe": {"type": "object"}
+  }
+}

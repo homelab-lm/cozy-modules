@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from cozy_modules.catalog import CatalogError, Module, dependency_order, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog
+
+
+ROOT = Path(__file__).parent / "fixtures"
+
+
+class CatalogTests(unittest.TestCase):
+    def test_valid_catalog_and_profile(self) -> None:
+        modules = validate_catalog(ROOT / "catalog", ROOT / "laboratory.json")
+        self.assertEqual(set(modules), {"root-service", "backup-service"})
+
+    def test_dependency_order_places_dependency_first(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        self.assertEqual(dependency_order(modules, ["backup-service"]), ["root-service", "backup-service"])
+
+    def test_plan_never_applies_changes(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        plan = profile_plan(modules, load_profile(ROOT / "laboratory.json"), "enable")
+        self.assertTrue(plan["safeToApply"])
+        self.assertEqual([item["id"] for item in plan["changes"]], ["root-service", "backup-service"])
+        self.assertIn("does not execute", plan["note"])
+
+    def test_disable_blocks_enabled_dependent(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        profile = {"id": "disable-root", "modules": {"root-service": {"desired": "disabled"}, "backup-service": {"desired": "enabled"}}}
+        plan = profile_plan(modules, profile, "disable")
+        self.assertFalse(plan["safeToApply"])
+        self.assertIn("backup-service", plan["blockers"][0])
+
+    def test_disable_never_includes_dependencies(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        profile = {"id": "disable-backup", "modules": {"root-service": {"desired": "enabled"}, "backup-service": {"desired": "disabled"}}}
+        plan = profile_plan(modules, profile, "disable")
+        self.assertEqual([item["id"] for item in plan["changes"]], ["backup-service"])
+
+    def test_status_report_keeps_observed_evidence(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        report = status_report(modules, read_status_snapshot(ROOT / "status.json"))
+        root = next(item for item in report if item["id"] == "root-service")
+        self.assertEqual(root["evidence"], "tenant module Ready")
+
+    def test_unknown_dependency_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "module.json"
+            path.write_text(json.dumps({
+                "id": "bad", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": ["missing"],
+                "description": "test", "source": {}, "verification": "test"
+            }))
+            with self.assertRaisesRegex(CatalogError, "unknown dependency"):
+                validate_catalog(Path(directory))
+
+    def test_cycle_is_rejected_during_planning(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for module_id, dependency in (("first", "second"), ("second", "first")):
+                target = root / module_id
+                target.mkdir()
+                (target / "module.json").write_text(json.dumps({
+                    "id": module_id, "category": "test", "scope": "platform",
+                    "activation": {"kind": "platform-package"}, "dependencies": [dependency],
+                    "description": "test", "source": {}, "verification": "test"
+                }))
+            modules = validate_catalog(root)
+            with self.assertRaisesRegex(CatalogError, "Dependency cycle"):
+                dependency_order(modules, ["first"])
+
+    def test_live_status_rejects_secret_probes(self) -> None:
+        module = Module(
+            data={
+                "id": "bad-probe", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"resource": "secrets", "name": "never-read"},
+            },
+            path=Path("module.json"),
+        )
+        with patch("cozy_modules.catalog.subprocess.run") as run:
+            result = kubectl_status({module.id: module})
+        run.assert_not_called()
+        self.assertEqual(result["modules"][module.id]["state"], "invalid-probe")
+
+    def test_platform_package_gets_a_default_probe(self) -> None:
+        module = Module(
+            data={
+                "id": "package", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package", "packages": ["cozystack.keda"]},
+                "dependencies": [], "description": "test", "source": {}, "verification": "test",
+            },
+            path=Path("module.json"),
+        )
+        with patch("cozy_modules.catalog.subprocess.run") as run:
+            run.return_value.returncode = 1
+            run.return_value.stderr = "Error from server (Forbidden)"
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "error")
+
+
+if __name__ == "__main__":
+    unittest.main()

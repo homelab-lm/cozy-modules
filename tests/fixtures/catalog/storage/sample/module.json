@@ -1,0 +1,10 @@
+{
+  "id": "backup-service",
+  "category": "storage",
+  "scope": "platform",
+  "activation": {"kind": "platform-package", "requiresApproval": true},
+  "dependencies": ["root-service"],
+  "description": "A storage fixture that depends on a root service.",
+  "source": {"owner": "official"},
+  "verification": "Run a disposable backup and restore test."
+}

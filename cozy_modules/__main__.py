@@ -1,0 +1,56 @@
+"""Command line interface for safe Cozy Modules planning."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .catalog import CatalogError, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog
+
+
+def parser() -> argparse.ArgumentParser:
+    command = argparse.ArgumentParser(description="Plan Cozy Modules changes without applying them.")
+    command.add_argument("--catalog", default=".", type=Path, help="Catalog root")
+    subcommands = command.add_subparsers(dest="command", required=True)
+    validate = subcommands.add_parser("validate", help="Validate module metadata and an optional profile")
+    validate.add_argument("--catalog", type=Path, default=argparse.SUPPRESS, help="Catalog root")
+    validate.add_argument("--profile", type=Path)
+    plan = subcommands.add_parser("plan", help="Render a dependency-aware change proposal")
+    plan.add_argument("--catalog", type=Path, default=argparse.SUPPRESS, help="Catalog root")
+    plan.add_argument("--profile", type=Path, required=True)
+    plan.add_argument("--operation", choices=("enable", "disable"), required=True)
+    status = subcommands.add_parser("status", help="Render status from a safe JSON snapshot")
+    status.add_argument("--catalog", type=Path, default=argparse.SUPPRESS, help="Catalog root")
+    source = status.add_mutually_exclusive_group(required=True)
+    source.add_argument("--snapshot", type=Path)
+    source.add_argument("--live", action="store_true", help="Read declared non-secret Kubernetes probes")
+    status.add_argument("--kubeconfig", type=Path, help="Optional kubeconfig for --live")
+    return command
+
+
+def main() -> int:
+    arguments = parser().parse_args()
+    try:
+        modules = validate_catalog(arguments.catalog, getattr(arguments, "profile", None))
+        if arguments.command == "validate":
+            output = {"valid": True, "modules": sorted(modules)}
+        elif arguments.command == "plan":
+            output = profile_plan(modules, load_profile(arguments.profile), arguments.operation)
+        else:
+            snapshot = (
+                read_status_snapshot(arguments.snapshot)
+                if arguments.snapshot
+                else kubectl_status(modules, arguments.kubeconfig)
+            )
+            output = {"modules": status_report(modules, snapshot)}
+    except CatalogError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    print(json.dumps(output, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
