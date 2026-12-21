@@ -8,7 +8,7 @@ The versioned module inventory covers 17 infrastructure components and five GPU 
 |---|---|
 | Core | Ingress/Monitoring baseline, TLS-authenticated Etcd write/read/remove, ComputePlane worker and workload smoke. [Core evidence](../core/RUNTIME-EVIDENCE.md) |
 | Storage | SeaweedFS S3 CRUD and trusted TLS, Velero CSI backup/restore with matching payload checksum, two CA-trusted backup locations, and real NFSv4 CSI RWX shared data using a temporary lab VM. [Storage evidence](../storage/RUNTIME-EVIDENCE.md) |
-| Network | Root and inherited-tenant Gateway HTTPS routes, tenant attachment denial, and isolated Hubble allowed/denied policy flows. [Gateway evidence](../networking/gateway/EVIDENCE.md), [Hubble guide](../networking/hubble/README.md) |
+| Network | Root and inherited-tenant Gateway HTTPS routes, tenant attachment denial, isolated Hubble allowed/denied policy flows, and live Grafana flow metrics. [Gateway evidence](../networking/gateway/EVIDENCE.md), [Hubble guide](../networking/hubble/README.md) |
 | Observability | Root and child shared-central OpenTelemetry trace ingestion, scoped child query, and cross-tenant denial. [Trace evidence](../observability/opentelemetry/EVIDENCE.md) |
 | Identity | Official Keycloak `cozy` realm and administrator `miguel` verified using HTTPS authorization-code login. Dashboard browser session returned HTTP 200, four tenants and 132 repository entries. OIDC tokens reached Kubernetes nodes, tenant namespaces, taps and package APIs. [Talos prerequisite](../security/keycloak/talos-oidc.md) |
 | Serverless | Real KEDA queue scaling, Knative HTTP and idle scale-to-zero, KServe CPU Iris inference. [Serverless evidence](../serverless/docs/ADOPTION.md) |
