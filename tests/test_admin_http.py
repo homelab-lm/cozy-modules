@@ -1,5 +1,7 @@
 import base64
 import json
+import os
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -9,7 +11,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from cozy_modules.catalog import Module
-from ui.server import Handler
+from ui.server import Handler, configure_in_cluster_client
 
 
 class AdminHTTPTests(unittest.TestCase):
@@ -60,6 +62,17 @@ class AdminHTTPTests(unittest.TestCase):
             self.request("/api/apply", data=dict(payload, revision="invented"))
         self.assertEqual(error.exception.code, 400)
         error.exception.close()
+
+
+class InClusterClientTests(unittest.TestCase):
+    def test_config_uses_rotating_mounted_token_file(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"KUBERNETES_SERVICE_HOST": "10.96.0.1", "KUBERNETES_SERVICE_PORT_HTTPS": "443"}, clear=True):
+            destination = Path(directory) / "config"
+            configure_in_cluster_client(destination)
+            config = json.loads(destination.read_text())
+            self.assertEqual(config["clusters"][0]["cluster"]["server"], "https://10.96.0.1:443")
+            self.assertEqual(config["users"][0]["user"], {"tokenFile": "/var/run/secrets/kubernetes.io/serviceaccount/token"})
+            self.assertEqual(os.environ["KUBECONFIG"], str(destination))
 
 
 if __name__ == "__main__":

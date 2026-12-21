@@ -14,6 +14,24 @@ from ui.operations import apply_change, prepare_change
 ROOT = Path(os.environ.get("COZY_MODULES_ROOT", Path(__file__).resolve().parents[1]))
 
 
+def configure_in_cluster_client(destination=Path("/tmp/cozy-modules-kubeconfig")):
+    host = os.environ.get("KUBERNETES_SERVICE_HOST")
+    if not host or os.environ.get("KUBECONFIG"):
+        return
+    port = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS", "443")
+    address = f"[{host}]" if ":" in host else host
+    mounted = "/var/run/secrets/kubernetes.io/serviceaccount"
+    config = {
+        "apiVersion": "v1", "kind": "Config", "current-context": "in-cluster",
+        "clusters": [{"name": "cluster", "cluster": {"server": f"https://{address}:{port}", "certificate-authority": f"{mounted}/ca.crt"}}],
+        "users": [{"name": "manager", "user": {"tokenFile": f"{mounted}/token"}}],
+        "contexts": [{"name": "in-cluster", "context": {"cluster": "cluster", "user": "manager"}}],
+    }
+    destination.write_text(json.dumps(config))
+    destination.chmod(0o600)
+    os.environ["KUBECONFIG"] = str(destination)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _auth(self):
         expected = "Basic " + base64.b64encode(("admin:" + self.server.password).encode()).decode()
@@ -98,6 +116,7 @@ def main():
     password = os.environ.get("COZY_MODULES_PASSWORD", "")
     if len(password) < 24:
         raise SystemExit("COZY_MODULES_PASSWORD must contain at least 24 characters")
+    configure_in_cluster_client()
     address = os.environ.get("COZY_MODULES_BIND", "0.0.0.0")
     port = int(os.environ.get("COZY_MODULES_PORT", "8080"))
     server = ThreadingHTTPServer((address, port), Handler)
