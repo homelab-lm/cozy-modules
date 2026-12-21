@@ -16,4 +16,8 @@ Recorded against `admin@cozy-vlab-dell` on December 21, 2026.
 
 The first rollout used the upstream peer-service suffix `cluster.local`, which did not match this lab's `cozy.local` DNS suffix. Relay therefore received no peer addresses and Cilium stayed in an upgrade retry. The durable package component value was updated to `cilium.hubble.peerService.clusterDomain: cozy.local`, then the Relay deployment was restarted after the corrected ConfigMap rendered. This did not alter application routes, tenant workloads, credentials, or storage.
 
-The isolated fixture is deleted after its node maintenance window. Grafana dashboard rendering remains a separate user-interface acceptance test.
+The isolated fixture was deleted after its node maintenance window.
+
+## Grafana collection follow-up
+
+The desktop review found that the Hubble dashboards rendered but initially had no stored flow metrics. The native Cilium release exposed `hubble-metrics` on port 9965, but no ServiceMonitor or equivalent VMServiceScrape selected it. The scoped `service-monitor.yaml` was applied without changing the Cilium Package. VictoriaMetrics converted it to a VMServiceScrape, all 11 active targets reported `up`, and the short-term store returned 151 flow series and a nonzero flow rate. A real Grafana session displayed flow, drop, protocol and port-distribution graphs on the `Hubble Metrics and Monitoring` dashboard. Initial sample freshness was affected by the concurrent tenant/monitoring reconciliation; the collected series and rendered graphs independently establish the scrape path.
