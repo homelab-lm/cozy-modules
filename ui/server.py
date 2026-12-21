@@ -96,7 +96,9 @@ def main():
     password = os.environ.get("COZY_MODULES_PASSWORD", "")
     if len(password) < 24:
         raise SystemExit("COZY_MODULES_PASSWORD must contain at least 24 characters")
-    server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
+    address = os.environ.get("COZY_MODULES_BIND", "0.0.0.0")
+    port = int(os.environ.get("COZY_MODULES_PORT", "8080"))
+    server = ThreadingHTTPServer((address, port), Handler)
     server.password = password
     server.modules = validate_catalog(ROOT)
     server.serve_forever()
