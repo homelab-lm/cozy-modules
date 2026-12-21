@@ -1,6 +1,6 @@
 # Cozy Modules — execution plan
 
-Status: planning for Miguel's review. No repository publication, cluster changes, paid GPU rentals, or hardware changes have been made in this phase.
+Status: approved for autonomous execution on December 21, 2026. The Dell lab is available for controlled module installation and tests. Vast.ai and RunPod each have a USD 20 total test budget; physical hardware experiments are deferred until suitable equipment is connected.
 
 ## Goal
 
@@ -163,4 +163,4 @@ Minimum CI checks: metadata/schema and dependency graph; YAML/Helm lint and rend
 - [RunPod Pods](https://docs.runpod.io/pods/manage-pods)
 - [RunPod Serverless](https://docs.runpod.io/serverless/overview)
 
-Execution begins once the plan is approved. For paid GPU tests, set provider-specific limits before starting instances and ensure actual termination is reconciled. Physical hardware tests depend on available GPU hosts. No secrets are included in this plan.
+For paid GPU tests, enforce the approved provider-specific limits before starting instances and ensure actual termination is reconciled. Physical hardware tests depend on available GPU hosts and are deferred. No secrets are included in this plan.
