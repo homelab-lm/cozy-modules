@@ -87,6 +87,23 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(request.get_method(), "PUT")
         self.assertTrue(request.full_url.endswith("/api/v0/asks/7/"))
         self.assertEqual(json.loads(request.data)["env"], "-p 8000:8000")
+
+    def test_vast_args_mode_requires_and_sends_entrypoint(self):
+        transport, opener = self.transport({})
+        opener.open.side_effect = [
+            Response({"instances": []}),
+            Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
+        ]
+        with self.assertRaises(ProviderError):
+            VastAdapter(transport).launch(7, self.spec, runtype="args")
+        transport, opener = self.transport({})
+        opener.open.side_effect = [
+            Response({"instances": []}),
+            Response({"offers": [{"id": 7, "gpu_name": self.spec.gpu, "dph_total": 0.5}]}),
+            Response({"success": True, "new_contract": 42}),
+        ]
+        self.assertEqual(VastAdapter(transport).launch(7, self.spec, runtype="args", args=["bash", "-c", "sleep infinity"]), 42)
+        self.assertEqual(json.loads(opener.open.call_args.args[0].data)["args"], ["bash", "-c", "sleep infinity"])
         transport, opener = self.transport({"success": True})
         VastAdapter(transport).destroy(42)
         self.assertEqual(opener.open.call_args.args[0].get_method(), "DELETE")

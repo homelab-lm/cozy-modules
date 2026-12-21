@@ -197,6 +197,7 @@ class VastAdapter:
         environment: str = "",
         onstart: str = "",
         runtype: str = "ssh_direct",
+        args: list[str] | None = None,
     ) -> int:
         spec.validate()
         if not isinstance(offer_id, int) or offer_id <= 0:
@@ -213,6 +214,10 @@ class VastAdapter:
             raise ProviderError("Vast launch settings exceed the provider limits.")
         if runtype not in {"ssh", "ssh_proxy", "ssh_direct", "jupyter", "jupyter_proxy", "jupyter_direct", "args"}:
             raise ProviderError("Vast launch mode is not supported.")
+        if runtype == "args" and not args:
+            raise ProviderError("Args launch mode requires an entrypoint argument list.")
+        if args is not None and (runtype != "args" or not all(isinstance(item, str) and item and "\x00" not in item for item in args)):
+            raise ProviderError("Args are only valid for args launch mode.")
         payload = {
             "client_id": "me",
             "image": spec.image,
@@ -223,6 +228,8 @@ class VastAdapter:
             "onstart": onstart,
             "cancel_unavail": True,
         }
+        if args:
+            payload["args"] = args
         try:
             data = self.transport.request("PUT", f"/api/v0/asks/{offer_id}/", body=payload)
         except ProviderError:
