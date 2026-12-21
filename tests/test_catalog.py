@@ -123,6 +123,28 @@ class CatalogTests(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(result["modules"][module.id]["state"], "invalid-probe")
 
+    def test_status_probe_accepts_dotted_kubernetes_resource_names(self) -> None:
+        for kind, name in (("package", "cozystack.keda"), ("csi-driver", "linstor.csi.linbit.com")):
+            data = {
+                "id": kind, "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"kind": kind, "name": name},
+            }
+            self.assertEqual(validate_module(data, Path("module.json")), [])
+
+    def test_status_probe_rejects_invalid_subdomain_and_namespace(self) -> None:
+        for name in ("cozystack..keda", "cozystack/keda", ".cozystack", "cozystack."):
+            data = {
+                "id": "bad-name", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"kind": "package", "name": name},
+            }
+            self.assertIn("DNS subdomain", validate_module(data, Path("module.json"))[0])
+        data["statusProbe"] = {"kind": "package", "name": "cozystack.keda", "namespace": "tenant.root"}
+        self.assertIn("DNS label", validate_module(data, Path("module.json"))[0])
+
     def test_platform_package_gets_a_default_probe(self) -> None:
         module = Module(
             data={

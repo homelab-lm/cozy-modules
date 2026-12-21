@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "v1alpha1",
+  "id": "computeplane",
+  "category": "core",
+  "scope": "tenant",
+  "activation": {
+    "kind": "tenant-flag",
+    "field": "computeplane",
+    "resource": "apps.cozystack.io/v1alpha1 Tenant",
+    "default": false
+  },
+  "dependencies": [],
+  "description": "Provides a Cozystack-managed, single-tenant Kubernetes environment for untrusted code workloads.",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/operations/services/computeplane/",
+    "version": "1.8.0",
+    "package": "cozystack.computeplane-application"
+  },
+  "verification": {
+    "readiness": "The generated compute plane control plane and at least one configured worker report Ready.",
+    "functional": "A disposable workload runs in the ComputePlane and its resources are isolated from the management tenant.",
+    "evidence": [
+      "kubectl -n <test-tenant> get helmrelease computeplane-cluster",
+      "kubectl -n <test-tenant> get etcdcluster,datastore",
+      "Record workload completion and teardown in the test evidence."
+    ]
+  },
+  "safety": {
+    "changeWindow": true,
+    "rollback": "Delete only the disposable ComputePlane test tenant after its workload and persistent resources are confirmed removed.",
+    "notes": "Automatic placement of catalog applications on ComputePlane is not available in Cozystack 1.8."
+  }
+}

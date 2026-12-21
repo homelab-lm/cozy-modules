@@ -1,0 +1,17 @@
+{
+  "id": "vast-ai",
+  "category": "gpu-provider",
+  "scope": "external",
+  "activation": {
+    "kind": "external",
+    "credentialRef": "vast-on-demand",
+    "maximumTestBudgetUsd": 20
+  },
+  "dependencies": [],
+  "description": "Manages short-lived Vast.ai GPU instances through the provider API.",
+  "source": {
+    "owner": "Vast.ai",
+    "url": "https://vast.ai/developers/api"
+  },
+  "verification": "Use a labeled, capped rental to run nvidia-smi and a minimal CUDA inference, then terminate it."
+}
