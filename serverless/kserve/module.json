@@ -1,0 +1,35 @@
+{
+  "id": "kserve",
+  "category": "serverless",
+  "scope": "platform",
+  "owner": "adopted",
+  "activation": {
+    "kind": "adopted",
+    "namespace": "kserve",
+    "resources": [
+      "inferenceservices.serving.kserve.io",
+      "servingruntimes.serving.kserve.io",
+      "clusterservingruntimes.serving.kserve.io"
+    ]
+  },
+  "dependencies": [],
+  "description": "Declarative model serving. Standard deployments are enabled in the current laboratory.",
+  "source": {
+    "name": "KServe",
+    "version": "0.21.0",
+    "upstream": "https://kserve.github.io/website/"
+  },
+  "verification": "Deploy an isolated CPU Iris predictor with a namespaced ServingRuntime and send an Open Inference Protocol request.",
+  "statusProbe": {
+    "resources": [
+      {
+        "kind": "deployment",
+        "name": "kserve-controller-manager",
+        "namespace": "kserve",
+        "condition": "Available"
+      }
+    ]
+  },
+  "disableMode": "manual-adoption",
+  "testTier": "runtime"
+}
