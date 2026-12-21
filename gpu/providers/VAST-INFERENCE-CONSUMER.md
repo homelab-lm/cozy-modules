@@ -31,6 +31,11 @@ endpoint and credential file:
 The output contains the provider response ID, selected model, and completion
 content. It omits the endpoint token.
 
+For a temporary external HTTP endpoint, the consumer requires the explicit
+allow-insecure-http test flag. Use that only with a disposable bearer,
+non-sensitive prompt, and an endpoint scheduled for removal. HTTPS remains the
+default requirement.
+
 ## Cozystack consumers
 
 The current laboratory has CozyLLM application definitions for LiteLLM, vLLM,
