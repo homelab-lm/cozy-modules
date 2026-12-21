@@ -1,0 +1,14 @@
+{
+  "id": "seaweedfs",
+  "category": "storage",
+  "scope": "tenant",
+  "activation": {
+    "kind": "tenant-flag",
+    "field": "seaweedfs",
+    "package": "cozystack.seaweedfs-application"
+  },
+  "dependencies": ["ingress", "monitoring"],
+  "description": "S3-compatible object storage and COSI bucket classes for a tenant.",
+  "source": "https://cozystack.io/docs/v1.8/operations/services/seaweedfs/",
+  "verification": "Create an isolated Bucket, authenticate through its generated credentials, and complete put, list, get, and delete operations."
+}
