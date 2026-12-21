@@ -43,6 +43,7 @@ class AdminHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             self.request("/api/modules", authenticated=False)
         self.assertEqual(error.exception.code, 401)
+        error.exception.close()
         with patch("ui.server.kubectl_status", return_value={"modules": {}}):
             with self.request("/api/modules") as response:
                 self.assertEqual(json.load(response)[0]["id"], "vast-ai")
@@ -52,11 +53,13 @@ class AdminHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             self.request("/api/plan", data=payload, action=False)
         self.assertEqual(error.exception.code, 403)
+        error.exception.close()
         with self.request("/api/plan", data=payload) as response:
             self.assertFalse(json.load(response)["change"]["runnable"])
         with self.assertRaises(HTTPError) as error:
             self.request("/api/apply", data=dict(payload, revision="invented"))
         self.assertEqual(error.exception.code, 400)
+        error.exception.close()
 
 
 if __name__ == "__main__":

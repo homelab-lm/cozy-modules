@@ -83,7 +83,9 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/apply":
                 if not plan["safeToApply"]:
                     raise ValueError("Module dependencies are not ready")
-                self._send(apply_change(module, operation, data["revision"]))
+                result = apply_change(module, operation, data["revision"])
+                self.log_message("Accepted module action: %s %s", operation, module.id)
+                self._send(result)
             else:
                 self._send({"error": "Not found"}, 404)
         except (KeyError, TypeError, ValueError, CatalogError) as error:

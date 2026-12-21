@@ -1,3 +1,6 @@
+{{- if not (.Files.Get "bundle/ui/server.py") }}
+{{- fail "Stage the release with scripts/stage-package.py before rendering the manager chart" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

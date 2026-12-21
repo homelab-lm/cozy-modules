@@ -14,6 +14,12 @@ def stage(destination):
     destination = destination.resolve()
     if destination.exists():
         raise SystemExit("Destination must not exist")
+    for required in ("cozy_modules/catalog.py", "ui/server.py", "ui/index.html"):
+        if not (ROOT / required).is_file():
+            raise SystemExit(f"Missing manager source: {required}")
+    metadata = [source for folder in MODULE_DIRS for source in sorted((ROOT / folder).rglob("module.json"))]
+    if not metadata:
+        raise SystemExit("Module inventory is empty")
     shutil.copytree(ROOT / "packages", destination / "packages")
     bundle = destination / "packages" / "manager" / "bundle"
     for folder in ("cozy_modules", "ui"):
@@ -22,11 +28,10 @@ def stage(destination):
                 target = bundle / folder / source.name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
-    for folder in MODULE_DIRS:
-        for source in sorted((ROOT / folder).rglob("module.json")):
-            target = bundle / source.relative_to(ROOT)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+    for source in metadata:
+        target = bundle / source.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
     return destination
 
 
