@@ -1,0 +1,35 @@
+# Storage runtime evidence
+
+Date: 2026-12-21
+
+## SeaweedFS
+
+`tenant-root/seaweedfs` reached `Ready=True` after enabling the native tenant flag. The installation created the expected root BucketClasses and BucketAccessClasses.
+
+An isolated `storage-smoke` Bucket with a dedicated user completed S3 put, list, get, and delete. The bucket was removed after the test. The endpoint certificate chain is not trusted by the local AWS CLI, so the test used a client-only certificate verification exception. This confirms object storage behavior and leaves endpoint trust distribution as a follow-up.
+
+The existing development root CA at `cozy-vlab-dell/evidence/platform/development-root-ca.pem` validates the internal S3 endpoint. An unauthenticated HTTPS request returned `403` with curl certificate verification result `0`, which proves TLS trust and expected access control behavior. S3 clients should be configured with this CA instead of disabling certificate verification.
+
+## Velero
+
+The official `cozystack.velero` release was already installed. A dedicated `velero-backups` Bucket and a `cozy-seaweedfs` BackupStorageLocation were configured. The location reached `Available`.
+
+Two isolated backup paths were exercised:
+
+- Filesystem backup completed with 18 of 18 items and a 28-byte payload. Its initial restore demonstrated that excluding the related persistent volume leaves the restored PVC pointing to a removed volume.
+- CSI-aware backup completed with 62 of 62 items. Its restore created a new LINSTOR volume from the restored snapshot, restored the ConfigMap, and started the restored pod. The source and restored payload checksum matched: `de3b21779f4524eb4c73f69785d189df3e97c37e5737ae2fe0e794e95eaba625`.
+
+The isolated namespaces, PVCs, pods, restores, backup CRs, test S3 bucket, backup archives, and Kopia test repository were removed after verification. The dedicated backup Bucket and BackupStorageLocation remain.
+
+## NFS CSI
+
+The official `cozystack.nfs-driver` package, HelmRelease, and `nfs.csi.k8s.io` CSIDriver reached `Ready`.
+
+An isolated NFS fixture was removed after testing. It established two requirements before claiming RWX runtime support:
+
+- The CSI controller runs in a host context that cannot resolve an in-cluster Service DNS name for the NFS server. Use a reachable address from the CSI hosts.
+- The disposable upstream NFS server could not start kernel `nfsd` on the Talos node. Use an approved external NFS export or a tested user-space NFS server.
+
+An Ubuntu VM export remains deferred. The existing VM recipe is designed for guest services and does not establish a tested NFS route reachable from CSI host contexts without selecting an external network design. Creating a disposable guest before that routing contract exists would not prove the NFS CSI path.
+
+No production NFS export, workload, disk, or existing volume was changed.

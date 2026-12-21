@@ -2,6 +2,8 @@
 
 These module definitions reference official Cozystack components. They do not copy or replace upstream charts.
 
+See [runtime evidence](RUNTIME-EVIDENCE.md) for the current lab checks and explicit NFS prerequisites.
+
 ## Lifecycle rules
 
 - Enable SeaweedFS through the tenant flag, then wait for the generated service to become Ready before creating buckets.

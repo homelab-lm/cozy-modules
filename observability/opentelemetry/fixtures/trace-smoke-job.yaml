@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cozy-modules-otel-smoke
+  namespace: tenant-root
+  labels:
+    app.kubernetes.io/name: cozy-modules-otel-smoke
+    app.kubernetes.io/part-of: cozy-modules
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.123.0
+          command: ["/telemetrygen"]
+          args:
+            - traces
+            - --otlp-http
+            - --otlp-insecure
+            - --otlp-endpoint=otel-traces:4318
+            - --service=cozy-modules-otel-smoke
+            - --traces=100
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

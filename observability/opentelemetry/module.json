@@ -20,8 +20,11 @@
     "packageSources": ["cozystack.monitoring-application", "cozystack.monitoring-agents"]
   },
   "statusProbe": {
-    "resources": ["root Monitoring", "root trace storage", "tenant trace collector", "Grafana trace query"],
-    "readyConditions": ["root tracing store Ready", "child Monitoring Ready", "trace query returns the fixture trace"]
+    "resources": [
+      {"kind": "helm-release", "name": "monitoring", "namespace": "tenant-root", "condition": "Ready"},
+      {"kind": "deployment", "name": "otel-traces", "namespace": "tenant-root", "condition": "Available"},
+      {"kind": "stateful-set", "name": "vtstorage-generic", "namespace": "tenant-root", "condition": "Ready"}
+    ]
   },
   "disableMode": "reversible-config",
   "verification": "Send an OTLP trace across two disposable services and verify its tenant-scoped spans, trace relationships, and sampling behavior in Grafana.",
