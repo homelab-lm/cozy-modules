@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlparse
 
 from gpu.providers.lifecycle import (
     JsonTransport,
@@ -67,6 +68,12 @@ class LifecycleTests(unittest.TestCase):
         url = opener.open.call_args.args[0].full_url
         self.assertIn("dph_total", url)
         self.assertNotIn("secret", url)
+
+    def test_vast_exact_offer_query_preserves_the_selected_id(self):
+        transport, opener = self.transport({"offers": [{"id": 10}]})
+        VastAdapter(transport).search_offers(self.spec, exact_id=10)
+        query = parse_qs(urlparse(opener.open.call_args.args[0].full_url).query)
+        self.assertEqual(json.loads(query["q"][0])["ask_contract_id"], {"eq": 10})
 
     def test_vast_launch_and_destroy_require_confirmation(self):
         transport, opener = self.transport({})

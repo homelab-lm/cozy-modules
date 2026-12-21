@@ -161,21 +161,27 @@ class VastAdapter:
             raise ProviderError("Vast response did not include an instance list.")
         return [row for row in rows if isinstance(row, dict)]
 
-    def search_offers(self, spec: RentalSpec) -> list[dict[str, Any]]:
+    def search_offers(self, spec: RentalSpec, *, exact_id: int | None = None) -> list[dict[str, Any]]:
         spec.validate()
+        if exact_id is not None and (not isinstance(exact_id, int) or exact_id <= 0):
+            raise ProviderError("Exact offer ID must be positive.")
+        filters: dict[str, Any] = {
+            "gpu_name": {"eq": spec.gpu},
+            "num_gpus": {"eq": 1},
+            "verified": {"eq": True},
+            "rentable": {"eq": True},
+            "rented": {"eq": False},
+            "dph_total": {"lte": spec.limits.max_hourly_usd},
+            "allocated_storage": spec.disk_gb,
+            "type": "ondemand",
+            "order": [["dph_total", "asc"]],
+            "limit": 10,
+        }
+        if exact_id is not None:
+            filters["ask_contract_id"] = {"eq": exact_id}
+            filters["limit"] = 1
         query = {
-            "q": json.dumps({
-                "gpu_name": {"eq": spec.gpu},
-                "num_gpus": {"eq": 1},
-                "verified": {"eq": True},
-                "rentable": {"eq": True},
-                "rented": {"eq": False},
-                "dph_total": {"lte": spec.limits.max_hourly_usd},
-                "allocated_storage": spec.disk_gb,
-                "type": "ondemand",
-                "order": [["dph_total", "asc"]],
-                "limit": 10,
-            }, separators=(",", ":")),
+            "q": json.dumps(filters, separators=(",", ":")),
         }
         data = self.transport.request("GET", "/api/v0/bundles/", query=query)
         rows = data.get("offers")
@@ -198,7 +204,7 @@ class VastAdapter:
         existing = self._find_labeled_instance(spec.name)
         if existing is not None:
             return existing
-        current = next((offer for offer in self.search_offers(spec) if offer.get("id") == offer_id), None)
+        current = next(iter(self.search_offers(spec, exact_id=offer_id)), None)
         if current is None or current.get("gpu_name") != spec.gpu:
             raise ProviderError("The selected Vast offer is no longer available for this GPU.")
         if not isinstance(current.get("dph_total"), (int, float)) or current["dph_total"] > spec.limits.max_hourly_usd:
