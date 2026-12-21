@@ -9,6 +9,9 @@
   },
   "dependencies": [],
   "description": "Manages short-lived Vast.ai GPU instances through the provider API.",
-  "source": "https://vast.ai/developers/api",
+  "source": {
+    "owner": "Vast.ai",
+    "url": "https://vast.ai/developers/api"
+  },
   "verification": "Use a labeled, capped rental to run nvidia-smi and a minimal CUDA inference, then terminate it."
 }

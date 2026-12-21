@@ -9,6 +9,10 @@
   },
   "dependencies": [],
   "description": "Prepares dedicated GPU hardware for a single Cozystack GPU ownership mode.",
-  "source": "https://cozystack.io/docs/v1.8/guides/gpu/",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/guides/gpu/",
+    "version": "1.8.0"
+  },
   "verification": "Inventory PCI devices and IOMMU groups, then prove the selected GPU ownership and workload path."
 }

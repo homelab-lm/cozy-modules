@@ -9,6 +9,10 @@
   },
   "dependencies": ["cozystack-baremetal"],
   "description": "Advertises local NVIDIA GPUs to the selected Cozystack execution path.",
-  "source": "https://cozystack.io/docs/v1.8/guides/gpu/",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/guides/gpu/",
+    "version": "1.8.0"
+  },
   "verification": "Verify allocatable device resources and run CUDA in the selected VM or container path."
 }

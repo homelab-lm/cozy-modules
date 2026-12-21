@@ -9,6 +9,10 @@
   },
   "dependencies": ["nvidia-gpu-operator"],
   "description": "Enables fractional GPU memory and compute requests in tenant Kubernetes clusters.",
-  "source": "https://cozystack.io/docs/v1/kubernetes/gpu-sharing/",
+  "source": {
+    "owner": "Cozystack and HAMi",
+    "url": "https://cozystack.io/docs/v1/kubernetes/gpu-sharing/",
+    "version": "1.8.0"
+  },
   "verification": "Run two tenant pods with distinct GPU memory and compute quotas on one GPU."
 }

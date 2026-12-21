@@ -8,6 +8,10 @@
   },
   "dependencies": [],
   "description": "Tracks an Ubuntu GPU host as an isolated inference endpoint or an approved Kubernetes worker.",
-  "source": "https://cozystack.io/docs/v1.8/install/kubernetes/generic/",
+  "source": {
+    "owner": "Cozystack",
+    "url": "https://cozystack.io/docs/v1.8/install/kubernetes/generic/",
+    "version": "1.8.0"
+  },
   "verification": "Verify host driver, container CUDA, authenticated endpoint, and network compatibility before cluster membership."
 }
