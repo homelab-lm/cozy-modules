@@ -1,0 +1,15 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gateway-unattached-smoke
+  namespace: tenant-gatewayother
+spec:
+  parentRefs:
+    - name: cozystack
+      namespace: tenant-root
+  hostnames:
+    - gatewayother.cozy-vlab-dell.10-0-91-190.nip.io
+  rules:
+    - backendRefs:
+        - name: does-not-exist
+          port: 80

@@ -5,7 +5,7 @@
     "computeplane": {"result": "Functional", "summary": "Created workers, ran a disposable workload, removed its namespace and verified system-worker convergence."},
     "cozystack-baremetal": {"result": "Hardware pending", "summary": "Physical GPU host and management-cluster GPU mode are required."},
     "etcd": {"result": "Functional", "summary": "Three healthy members; TLS-authenticated put, get, delete and absent-key check passed."},
-    "gateway": {"result": "Root route functional", "summary": "Root Gateway was Programmed; a disposable HTTPS route returned the expected response. Child attachment remains a separate configuration check."},
+    "gateway": {"result": "Root and inherited route functional", "summary": "A root HTTPS route and an authorized child route returned their expected responses. An unrelated child route was rejected by the Gateway namespace selector."},
     "hami": {"result": "Hardware pending", "summary": "Requires a GPU-backed tenant Kubernetes worker and real fractional allocation tests."},
     "hubble": {"result": "Functional", "summary": "Relay/UI available; isolated allowed/denied flows verified. A scoped ServiceMonitor feeds VictoriaMetrics, and live Grafana flow and drop graphs were verified."},
     "ingress": {"result": "Functional", "summary": "Existing platform HTTPS routes remain reachable."},
