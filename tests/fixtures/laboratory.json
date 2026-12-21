@@ -1,0 +1,7 @@
+{
+  "id": "laboratory",
+  "modules": {
+    "backup-service": {"desired": "enabled"},
+    "root-service": {"desired": "enabled"}
+  }
+}

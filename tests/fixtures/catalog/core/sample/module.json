@@ -1,0 +1,10 @@
+{
+  "id": "root-service",
+  "category": "core",
+  "scope": "tenant",
+  "activation": {"kind": "tenant-flag", "requiresApproval": true},
+  "dependencies": [],
+  "description": "A root tenant service fixture.",
+  "source": {"owner": "official"},
+  "verification": "Inspect the tenant module and its Ready condition."
+}
