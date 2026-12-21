@@ -5,9 +5,9 @@
     "computeplane": {"result": "Functional", "summary": "Created workers, ran a disposable workload, removed its namespace and verified system-worker convergence."},
     "cozystack-baremetal": {"result": "Hardware pending", "summary": "Physical GPU host and management-cluster GPU mode are required."},
     "etcd": {"result": "Functional", "summary": "Three healthy members; TLS-authenticated put, get, delete and absent-key check passed."},
-    "gateway": {"result": "Configured", "summary": "Root Gateway is assigned an address. HTTP route and tenant attachment verification are in progress."},
+    "gateway": {"result": "Root route functional", "summary": "Root Gateway was Programmed; a disposable HTTPS route returned the expected response. Child attachment remains a separate configuration check."},
     "hami": {"result": "Hardware pending", "summary": "Requires a GPU-backed tenant Kubernetes worker and real fractional allocation tests."},
-    "hubble": {"result": "Configured", "summary": "Relay and UI reported available, with TLS peer connections to all 11 nodes after correcting the cluster DNS domain."},
+    "hubble": {"result": "Flow metrics verified", "summary": "Relay and UI available; TLS peers connected to all 11 nodes and live forwarded/dropped flow metrics were returned. Isolated policy testing is separate."},
     "ingress": {"result": "Functional", "summary": "Existing platform HTTPS routes remain reachable."},
     "keda": {"result": "Functional", "summary": "A real RabbitMQ event scaled a worker from zero to one and back to zero."},
     "keycloak": {"result": "Pending", "summary": "Native package and OIDC identity/RBAC verification are in progress."},
@@ -21,7 +21,7 @@
     "runpod": {"result": "GPU functional", "summary": "An RTX 4090 ran a PyTorch CUDA forward pass through a provider HTTPS endpoint. Rental was terminated."},
     "seaweedfs": {"result": "Functional", "summary": "An isolated S3 bucket passed put, list, get and delete; endpoint TLS was verified with the development CA."},
     "ubuntu": {"result": "Hardware pending", "summary": "Requires an Ubuntu GPU host with matching drivers and container runtime."},
-    "vast-ai": {"result": "Lifecycle functional", "summary": "GPU instance creation/removal passed; model runtime attempts did not produce a verified CUDA result. No active test rental remains."},
+    "vast-ai": {"result": "Lifecycle functional", "summary": "GPU instance creation/removal passed. Runtime attempts failed to establish inference; final verified offers disappeared before purchase. No active test rental remains."},
     "velero": {"result": "Restore verified", "summary": "CSI backup restored data into a new LINSTOR volume and the payload checksum matched. Dedicated backup location remains configured."}
   }
 }
