@@ -7,9 +7,10 @@ The versioned module inventory covers 17 infrastructure components and five GPU 
 | Area | Evidence |
 |---|---|
 | Core | Ingress/Monitoring baseline, TLS-authenticated Etcd write/read/remove, ComputePlane worker and workload smoke. [Core evidence](../core/RUNTIME-EVIDENCE.md) |
-| Storage | SeaweedFS S3 CRUD and trusted TLS; Velero CSI backup/restore with matching payload checksum and a CA-trusted backup location. [Storage evidence](../storage/RUNTIME-EVIDENCE.md) |
+| Storage | SeaweedFS S3 CRUD and trusted TLS, Velero CSI backup/restore with matching payload checksum, two CA-trusted backup locations, and real NFSv4 CSI RWX shared data using a temporary lab VM. [Storage evidence](../storage/RUNTIME-EVIDENCE.md) |
 | Network | Root Gateway HTTPS route and isolated Hubble allowed/denied policy flows. [Gateway evidence](../networking/gateway/EVIDENCE.md), [Hubble guide](../networking/hubble/README.md) |
 | Observability | Root OpenTelemetry trace ingestion and VictoriaTraces sampled-span query. [Trace evidence](../observability/opentelemetry/EVIDENCE.md) |
+| Identity | Official Keycloak `cozy` realm and administrator `miguel` verified using HTTPS authorization-code login. Dashboard browser session returned HTTP 200, four tenants and 132 repository entries. OIDC tokens reached Kubernetes nodes, tenant namespaces, taps and package APIs. [Talos prerequisite](../security/keycloak/talos-oidc.md) |
 | Serverless | Real KEDA queue scaling, Knative HTTP and idle scale-to-zero, KServe CPU Iris inference. [Serverless evidence](../serverless/docs/ADOPTION.md) |
 | External GPU | RunPod RTX 4090 and Vast RTX 3090 both passed real CUDA model-forward tests over their provider endpoints. Each created rental was terminated. [Provider evidence](../gpu/TEST-RESULTS.md) |
 | Administration | Authenticated manager inventory of all 22 entries and guarded native enable proposals. [Release candidate evidence](RELEASE-EVIDENCE.md) |
@@ -17,9 +18,8 @@ The versioned module inventory covers 17 infrastructure components and five GPU 
 ## Open verification gates
 
 - Hardware: BootBox PXE, NVIDIA GPU Operator, HAMi, Cozystack bare-metal GPU, Ubuntu GPU, and Proxmox GPU access await the approved physical equipment.
-- NFS CSI: installed and Ready; RWX awaits an export reachable from CSI nodes. The attempted kernel NFS fixture exposed the lab host DNS and kernel-service constraints.
+- NFS CSI has a verified direct-IP RWX path. Production still needs a selected persistent NFS export and its access policy; the disposable test VM is removed after the test.
 - Tenant Gateway attachment and shared child-tenant tracing require their own scoped tests. Root Gateway routing and central trace collection are already verified.
-- Keycloak: native packages and database deployment reached Ready. The official realm and full OIDC authentication require the final control-plane/private CA and platform configuration verification.
 
 ## Operational adjustments
 
