@@ -1,0 +1,6 @@
+# Desired state only. Do not apply outside an approved change window.
+tenant:
+  namespace: tenant-root
+  name: root
+  values:
+    ingress: true
