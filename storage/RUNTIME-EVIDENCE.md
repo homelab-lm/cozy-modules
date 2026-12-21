@@ -21,6 +21,10 @@ Two isolated backup paths were exercised:
 
 The isolated namespaces, PVCs, pods, restores, backup CRs, test S3 bucket, backup archives, and Kopia test repository were removed after verification. The dedicated backup Bucket and BackupStorageLocation remain.
 
+The platform-managed `cozy-default` BackupStorageLocation initially reported `Unavailable` because its S3 client did not trust the development CA. The BSL is owned by the native backup strategy chart and backs the `cozy-default` BackupClass. A `cozy-s3-development-ca` Secret in `cozy-velero` now supplies `objectStorage.caCertRef` for both BSLs. Both `cozy-default` and `cozy-seaweedfs` reported `Available` after validation, and the test BSL no longer uses `insecureSkipTLSVerify`.
+
+The v1.8 native backup strategy values contain `backupStorage.endpointCASecretName`, but the `velero-bsl.yaml` template does not render that value into `caCertRef`. The direct BSL field is standard Velero configuration and currently works. A later forced native chart upgrade must be checked for preservation, or the upstream template should gain the CA reference before treating this as durable platform configuration.
+
 ## NFS CSI
 
 The official `cozystack.nfs-driver` package, HelmRelease, and `nfs.csi.k8s.io` CSIDriver reached `Ready`.
