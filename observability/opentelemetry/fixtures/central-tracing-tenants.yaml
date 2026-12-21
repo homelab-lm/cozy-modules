@@ -9,9 +9,9 @@ spec:
   monitoring: false
   tracingCentral: true
   resourceQuotas:
-    cpu: "20"
-    memory: "24Gi"
-    storage: "20Gi"
+    cpu: "32"
+    memory: "48Gi"
+    storage: "32Gi"
     services.loadbalancers: "0"
     services.nodeports: "0"
   schedulingClass: compute-general
