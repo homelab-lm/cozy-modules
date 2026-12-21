@@ -1,0 +1,30 @@
+{
+  "id": "opentelemetry",
+  "category": "observability",
+  "scope": "tenant",
+  "activation": {
+    "kind": "monitoring-value",
+    "fields": ["tracingCentralHost", "tracingStorages", "tracingCollector.enabled", "tracingCollector.samplingPercentage", "tenant.spec.tracingCentral"],
+    "phases": [
+      "configure root Monitoring with tracingCentralHost=true and a generic cluster-mode tracing storage",
+      "verify the root store and vmauth",
+      "enable tracingCentral=true on the child test tenant",
+      "test OTLP/HTTP trace export from an instrumented fixture"
+    ]
+  },
+  "dependencies": ["monitoring"],
+  "description": "Connects instrumented applications to the Cozystack monitoring trace collector and VictoriaTraces-compatible backend.",
+  "source": {
+    "owner": "official",
+    "url": "https://cozystack.io/docs/v1.8/operations/services/monitoring/distributed-tracing/",
+    "packageSources": ["cozystack.monitoring-application", "cozystack.monitoring-agents"]
+  },
+  "statusProbe": {
+    "resources": ["root Monitoring", "root trace storage", "tenant trace collector", "Grafana trace query"],
+    "readyConditions": ["root tracing store Ready", "child Monitoring Ready", "trace query returns the fixture trace"]
+  },
+  "disableMode": "reversible-config",
+  "verification": "Send an OTLP trace across two disposable services and verify its tenant-scoped spans, trace relationships, and sampling behavior in Grafana.",
+  "risk": "Trace attributes may contain identifiers or request metadata. Instrumentation must redact sensitive attributes and use an intentional sampling/retention policy.",
+  "testTier": "runtime"
+}
