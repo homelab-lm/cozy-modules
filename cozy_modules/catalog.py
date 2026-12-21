@@ -313,8 +313,29 @@ def kubectl_status(modules: dict[str, Module], kubeconfig: Path | None = None) -
         if not probes:
             observations["modules"][module_id] = {"state": "manual-probe", "healthy": None}
             continue
-        results = [_read_probe(probe, kubeconfig) for probe in probes]
+        results = []
+        for probe in probes:
+            result = _read_probe(probe, kubeconfig)
+            results.append(result)
+            if probe.get("field") and result["state"] == "disabled":
+                break
+        activation = next((result for result in results if result["probe"].get("field")), None)
+        if activation and activation["state"] == "disabled":
+            observations["modules"][module_id] = {
+                "state": "disabled",
+                "healthy": False,
+                "evidence": [activation],
+            }
+            continue
         failures = [result for result in results if result["state"] in {"error", "not-found"}]
+        if activation:
+            readiness = [result for result in results if result is not activation]
+            observations["modules"][module_id] = {
+                "state": "enabling" if failures else "enabled",
+                "healthy": all(result["healthy"] is True for result in readiness) if readiness else None,
+                "evidence": results,
+            }
+            continue
         observations["modules"][module_id] = {
             "state": failures[0]["state"] if failures else "present",
             "healthy": all(result["healthy"] is True for result in results),
@@ -341,7 +362,10 @@ def _status_probes(module: Module) -> list[dict[str, Any]] | None:
     if activation["kind"] == "platform-package" and isinstance(package, str):
         return [{"kind": "package", "name": package}]
     if activation["kind"] == "tenant-flag" and isinstance(activation.get("field"), str):
-        return [{"kind": "tenant", "namespace": "tenant-root", "name": "root", "field": activation["field"]}]
+        return [
+            {"kind": "tenant", "namespace": "tenant-root", "name": "root", "field": activation["field"]},
+            {"kind": "tenant-module", "namespace": "tenant-root", "name": module.id},
+        ]
     return None
 
 
@@ -352,12 +376,15 @@ def _read_probe(probe: dict[str, Any], kubeconfig: Path | None) -> dict[str, Any
     command.extend(["get", f"{PROBE_KINDS[probe['kind']]}/{probe['name']}", "-o", "json"])
     if namespace := probe.get("namespace"):
         command.extend(["-n", namespace])
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=15)
+    except subprocess.TimeoutExpired:
+        return {"state": "error", "healthy": None, "evidence": "Kubernetes read timed out", "probe": probe}
     if result.returncode:
         message = result.stderr.strip()
         if "(NotFound)" in message or "not found" in message.lower():
             return {"state": "not-found", "healthy": False, "probe": probe}
-        return {"state": "error", "healthy": None, "evidence": message, "probe": probe}
+        return {"state": "error", "healthy": None, "evidence": "Kubernetes read failed", "probe": probe}
     resource_data = json.loads(result.stdout)
     if field := probe.get("field"):
         value = resource_data.get("spec", {}).get(field)

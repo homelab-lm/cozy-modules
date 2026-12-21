@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from cozy_modules.catalog import CatalogError, Module, dependency_order, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog, validate_module
 
@@ -149,6 +150,37 @@ class CatalogTests(unittest.TestCase):
         )
         self.assertEqual(validate_module(module.data, module.path), [])
         self.assertEqual(kubectl_status({module.id: module})["modules"][module.id]["state"], "manual-probe")
+
+    def test_tenant_flag_needs_ready_generated_module(self) -> None:
+        module = Module(
+            data={
+                "id": "etcd", "category": "test", "scope": "tenant",
+                "activation": {"kind": "tenant-flag", "field": "etcd"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+            },
+            path=Path("module.json"),
+        )
+        tenant = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"etcd": True}}))
+        tenant_module = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}}))
+        with patch("cozy_modules.catalog.subprocess.run", side_effect=[tenant, tenant_module]):
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "enabled")
+        self.assertTrue(result["modules"][module.id]["healthy"])
+
+    def test_disabled_tenant_flag_does_not_read_missing_module(self) -> None:
+        module = Module(
+            data={
+                "id": "etcd", "category": "test", "scope": "tenant",
+                "activation": {"kind": "tenant-flag", "field": "etcd"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+            },
+            path=Path("module.json"),
+        )
+        tenant = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"etcd": False}}))
+        with patch("cozy_modules.catalog.subprocess.run", return_value=tenant) as run:
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "disabled")
+        self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":
