@@ -1,0 +1,6 @@
+# Desired state only. Start with a disposable tenant and explicit node group sizing.
+tenant:
+  namespace: tenant-sandbox
+  name: sandbox
+  values:
+    computeplane: true

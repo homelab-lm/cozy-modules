@@ -1,0 +1,22 @@
+# Desired state only. Keep this configuration on an isolated provisioning VLAN.
+# Replace every placeholder during an approved physical change window.
+platform:
+  packages:
+    enabled:
+      - cozystack.bootbox
+bootbox:
+  whitelistHTTP: true
+  whitelist:
+    - 192.0.2.0/24
+  machines:
+    - hostname: test-node.example.invalid
+      arch: amd64
+      mac:
+        - "00:00:00:00:00:00"
+      ip:
+        address: 192.0.2.10
+        gateway: 192.0.2.1
+        netmask: 255.255.255.0
+      nameServers:
+        - 192.0.2.1
+      uefi: true
