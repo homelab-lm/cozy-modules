@@ -1,0 +1,8 @@
+model_list:
+  - model_name: remote-test
+    litellm_params:
+      model: openai/remote-test
+      api_base: os.environ/UPSTREAM_BASE_URL
+      api_key: os.environ/UPSTREAM_API_KEY
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

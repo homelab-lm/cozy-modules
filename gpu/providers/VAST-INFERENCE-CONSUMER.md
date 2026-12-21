@@ -43,3 +43,12 @@ OpenAI-compatible remote endpoints.
 Until a LiteLLM adapter is implemented and tested, this direct client is the
 consumer proof. It validates the provider's authenticated OpenAI-compatible
 contract without adding any external endpoint to tenant configuration.
+
+## Local LiteLLM protocol smoke
+
+The following test starts LiteLLM 1.89.0 as a local process with a temporary
+OpenAI-compatible backend. It proves the proxy protocol and bearer-token
+forwarding without creating a provider rental or modifying the cluster:
+
+    uv run --no-project --python 3.13 --with 'litellm[proxy]==1.89.0' \
+      python gpu/providers/scripts/litellm_proxy_smoke.py
