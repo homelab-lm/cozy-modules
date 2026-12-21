@@ -11,14 +11,13 @@ The versioned module inventory covers 17 infrastructure components and five GPU 
 | Network | Root Gateway HTTPS route and isolated Hubble allowed/denied policy flows. [Gateway evidence](../networking/gateway/EVIDENCE.md), [Hubble guide](../networking/hubble/README.md) |
 | Observability | Root OpenTelemetry trace ingestion and VictoriaTraces sampled-span query. [Trace evidence](../observability/opentelemetry/EVIDENCE.md) |
 | Serverless | Real KEDA queue scaling, Knative HTTP and idle scale-to-zero, KServe CPU Iris inference. [Serverless evidence](../serverless/docs/ADOPTION.md) |
-| External GPU | RunPod RTX 4090 real CUDA model-forward test; Vast instance lifecycle tested, inference attempts did not reach a verified result. [Provider evidence](../gpu/TEST-RESULTS.md) |
+| External GPU | RunPod RTX 4090 and Vast RTX 3090 both passed real CUDA model-forward tests over their provider endpoints. Each created rental was terminated. [Provider evidence](../gpu/TEST-RESULTS.md) |
 | Administration | Authenticated manager inventory of all 22 entries and guarded native enable proposals. [Release candidate evidence](RELEASE-EVIDENCE.md) |
 
 ## Open verification gates
 
 - Hardware: BootBox PXE, NVIDIA GPU Operator, HAMi, Cozystack bare-metal GPU, Ubuntu GPU, and Proxmox GPU access await the approved physical equipment.
 - NFS CSI: installed and Ready; RWX awaits an export reachable from CSI nodes. The attempted kernel NFS fixture exposed the lab host DNS and kernel-service constraints.
-- Vast: the rental lifecycle and safe cleanup are verified. A real CUDA result still requires a provider-compatible runtime/offer.
 - Tenant Gateway attachment and shared child-tenant tracing require their own scoped tests. Root Gateway routing and central trace collection are already verified.
 - Keycloak: native packages and database deployment reached Ready. The official realm and full OIDC authentication require the final control-plane/private CA and platform configuration verification.
 
