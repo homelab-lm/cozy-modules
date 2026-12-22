@@ -8,9 +8,18 @@ The `privileged: true` package component requests explicit Cozystack installatio
 
 The emergency manager is a separate ClusterIP-only Deployment for an administrator-initiated port-forward. It has its own Basic authentication Secret and no Ingress.
 
+The chart also creates the tenant-root `CiliumNetworkPolicy` that permits the
+selected Ingress controller to reach the OAuth proxy on TCP 4180. The
+Kubernetes `NetworkPolicy` still limits traffic arriving at the manager Pod.
+Both selectors are values so a Cozystack environment can use its own Ingress
+controller labels without applying a separate policy after the chart.
+
 ## Release requirements
 
-- Replace both example image references with immutable release digests.
+- Replace the example manager image digest with the immutable digest emitted by
+  the `manager-v*` release workflow. The image is published to GHCR over
+  standard HTTPS. Add an image-pull Secret only if the GitHub package remains
+  private for the target cluster.
 - Configure the production host, TLS Secret and Keycloak issuer URLs.
 - Create the OAuth2 proxy cookie Secret before installation.
 - Confirm the Keycloak client reconciles before exposing the Ingress.

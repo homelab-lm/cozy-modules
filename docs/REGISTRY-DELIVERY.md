@@ -35,12 +35,13 @@ Docker Desktop's trust settings were unchanged. This avoids insecure registry
 options and does not depend on a personal GitHub package token.
 
 The chart accepts `manager.imagePullSecrets` for private image authorization.
-The Dell profile `profiles/delivery/manager-laboratory.json` pins the existing
-manager to `cozy-vlab-cp03`, which already trusts the development CA. A
-disposable non-root Pod pulled that exact image and validated all 22 modules;
-the Pod was deleted afterward. Other nodes need their own reviewed registry
-trust before they are eligible to run this image. In Talos 1.14, a
-`RegistryTLSConfig` document per registry is the scoped option.
+The original Dell profile pinned the manager to `cozy-vlab-cp03` because that
+was the only node with the development CA required by the private registry.
+That made the manager placement-specific and prevented a clean installation on
+another cluster. The chart and current delivery profile use a GHCR image
+published by the release workflow over standard HTTPS, so no Talos
+`RegistryTLSConfig` or node selector is required. If the GHCR package is kept
+private, create the named image-pull Secret before applying the profile.
 
 For a new installation, provision the named registry, OIDC client, cookie and
 emergency Secret references from an authorized store. The delivery profile
@@ -52,10 +53,10 @@ separate private port-forward to `service/cozy-modules-emergency`.
 
 GitHub Actions can publish to GHCR using the workflow's `packages: write` permission. The current local GitHub credential lacks the `packages` scope, so local GHCR publication is not a release path.
 
-The Dell root tenant has Cilium egress isolation. Apply the scoped
-`profiles/delivery/manager-ingress-policy.yaml` alongside the delivery profile
-after verifying the ingress controller selectors. It permits only controller
-traffic to the manager on TCP 4180. Chart 0.2.1 sets the NGINX response buffer
+The manager chart includes the scoped tenant-root Cilium egress policy.
+Configure the Ingress controller selector through
+`networkPolicy.cilium.ingressControllerSelector` before applying the profile.
+It permits only controller traffic to the manager on TCP 4180. Chart 0.3.0 sets the NGINX response buffer
 for OIDC cookies and configures both manager deployments to use the projected
 service account token through a token-file kubeconfig. No credentials are
 embedded in that ConfigMap. The container image remains unchanged.

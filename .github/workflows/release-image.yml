@@ -1,6 +1,8 @@
 name: Release manager image
 
 on:
+  push:
+    tags: ["manager-v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -9,8 +11,8 @@ on:
         type: string
       publish:
         description: Push the verified amd64 image
-        required: true
-        default: false
+        required: false
+        default: true
         type: boolean
 
 permissions:
@@ -29,13 +31,13 @@ jobs:
         with:
           context: .
           platforms: linux/amd64
-          load: ${{ !inputs.publish }}
-          push: ${{ inputs.publish }}
-          tags: ghcr.io/homelab-lm/cozy-modules-manager:${{ inputs.tag }}
+          load: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
+          push: ${{ github.event_name == 'push' || inputs.publish }}
+          tags: ghcr.io/homelab-lm/cozy-modules-manager:${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
       - name: Record immutable image digest
-        if: ${{ inputs.publish }}
+        if: ${{ github.event_name == 'push' || inputs.publish }}
         run: echo "manager_image=ghcr.io/homelab-lm/cozy-modules-manager@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify the local candidate
-        if: ${{ !inputs.publish }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
         run: |
           docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint kubectl ghcr.io/homelab-lm/cozy-modules-manager:${{ inputs.tag }} version --client

@@ -1,6 +1,12 @@
 manager:
   image: example.invalid/cozy-modules-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   dashboardURL: https://dashboard.example.invalid
+  profileData:
+    id: ci
+    modules: {}
+    configuration: {}
+    delivery:
+      manager: {}
 auth:
   proxy:
     image: example.invalid/oauth2-proxy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

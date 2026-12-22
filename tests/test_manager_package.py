@@ -20,6 +20,8 @@ class ManagerPackageTests(unittest.TestCase):
     def test_chart_uses_sidecar_auth_and_digest_pins(self):
         manager = (ROOT / "packages/manager/templates/manager.yaml").read_text()
         auth = (ROOT / "packages/manager/templates/auth.yaml").read_text()
+        network_policy = (ROOT / "packages/manager/templates/networkpolicy.yaml").read_text()
+        values = (ROOT / "packages/manager/values.yaml").read_text()
         self.assertIn("COZY_MODULES_BIND", manager)
         self.assertIn("127.0.0.1", manager)
         self.assertIn("name: oauth2-proxy", manager)
@@ -28,6 +30,33 @@ class ManagerPackageTests(unittest.TestCase):
         self.assertIn("@sha256:", manager)
         self.assertIn("directAccess: false", auth)
         self.assertNotIn("Basic", auth)
+        self.assertIn("kind: CiliumNetworkPolicy", network_policy)
+        self.assertIn("cozy-modules-manager-ingress-egress", network_policy)
+        self.assertIn("networkPolicy.cilium.namespace", network_policy)
+        self.assertIn("ghcr.io/homelab-lm/cozy-modules-manager@sha256:", values)
+        self.assertNotIn("cozy-vlab-dell", values)
+
+    def test_delivery_profile_does_not_pin_a_laboratory_node(self):
+        profile = (ROOT / "profiles/delivery/manager-laboratory.json").read_text()
+        self.assertIn('"nodeSelector": {}', profile)
+        self.assertNotIn("registry-miguel", profile)
+        self.assertFalse((ROOT / "profiles/delivery/manager-ingress-policy.yaml").exists())
+
+    def test_release_workflow_publishes_tagged_manager_images(self):
+        workflow = (ROOT / ".github/workflows/release-image.yml").read_text()
+        self.assertIn('tags: ["manager-v*"]', workflow)
+        self.assertIn("push: ${{ github.event_name == 'push' || inputs.publish }}", workflow)
+        self.assertIn("packages: write", workflow)
+
+    def test_chart_mounts_the_same_profile_used_for_delivery(self):
+        values = (ROOT / "packages/manager/values-ci.yaml").read_text()
+        manager = (ROOT / "packages/manager/templates/manager.yaml").read_text()
+        emergency = (ROOT / "packages/manager/templates/emergency.yaml").read_text()
+        profile = (ROOT / "packages/manager/templates/profile.yaml").read_text()
+        self.assertIn("profileData:", values)
+        self.assertIn("mountPath: {{ printf \"/app/profiles/%s.json\" .Values.manager.profile", manager)
+        self.assertIn("mountPath: {{ printf \"/app/profiles/%s.json\" .Values.manager.profile", emergency)
+        self.assertIn("profile.json", profile)
 
     def test_staging_keeps_chart_and_catalog_separate(self):
         with tempfile.TemporaryDirectory() as directory:

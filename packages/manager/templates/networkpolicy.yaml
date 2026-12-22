@@ -20,3 +20,24 @@ spec:
         - port: 4180
           protocol: TCP
 {{- end }}
+---
+{{- if and .Values.auth.proxy.enabled .Values.networkPolicy.cilium.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cozy-modules-manager-ingress-egress
+  namespace: {{ .Values.networkPolicy.cilium.namespace | quote }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- toYaml .Values.networkPolicy.cilium.ingressControllerSelector | nindent 6 }}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:app: cozy-modules-manager
+            k8s:io.kubernetes.pod.namespace: {{ .Release.Namespace | quote }}
+      toPorts:
+        - ports:
+            - port: "4180"
+              protocol: TCP
+{{- end }}

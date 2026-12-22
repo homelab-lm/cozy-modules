@@ -1,9 +1,11 @@
 manager:
-  image: registry-miguel.cozy-vlab-dell.10-0-91-190.nip.io/homelab/cozy-modules-manager@sha256:54d1e746fbc4a356245a13bcdc0f4239289fa37fcc060622949cd3cee700bd86
+  # Release automation replaces this example digest with the immutable GHCR digest.
+  image: ghcr.io/homelab-lm/cozy-modules-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   imagePullSecrets: []
   adminGroup: cozystack-cluster-admin
   dashboardURL: ""
   profile: laboratory
+  profileData: {}
   nodeSelector: {}
   audit:
     existingClaim: ""
@@ -35,6 +37,13 @@ ingress:
   controllerSelector:
     app.kubernetes.io/name: ingress-nginx
     app.kubernetes.io/component: controller
+networkPolicy:
+  cilium:
+    enabled: true
+    namespace: tenant-root
+    ingressControllerSelector:
+      app.kubernetes.io/name: ingress-nginx
+      app.kubernetes.io/component: controller
 resources:
   requests:
     cpu: 50m
