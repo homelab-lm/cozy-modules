@@ -1,0 +1,253 @@
+{
+  "id": "cleanroom",
+  "description": "Native-only clean installation on Cozystack 1.8.0. External storage and network runbooks are deliberately excluded.",
+  "deploymentPolicy": {
+    "automaticApply": false,
+    "purpose": "Cleanroom native readiness and authenticated manager login"
+  },
+  "configuration": {
+    "ingress": {
+      "tenant": {
+        "namespace": "tenant-root",
+        "name": "root"
+      }
+    },
+    "monitoring": {
+      "tenant": {
+        "namespace": "tenant-root",
+        "name": "root"
+      },
+      "storageClass": "replicated"
+    },
+    "etcd": {
+      "tenant": {
+        "namespace": "tenant-root",
+        "name": "root"
+      }
+    },
+    "computeplane": {
+      "tenant": {
+        "namespace": "tenant-root",
+        "name": "root"
+      },
+      "testWorkerCount": 1
+    },
+    "seaweedfs": {
+      "tenant": {
+        "namespace": "tenant-root",
+        "name": "root"
+      },
+      "bucketPrefix": "cleanroom"
+    },
+    "nfs-csi": {
+      "nfs": {
+        "server": "10.0.91.151",
+        "export": "/srv/cleanroom-nfs"
+      },
+      "storageClass": "cleanroom-nfs-external"
+    },
+    "velero": {
+      "backupStorage": {
+        "name": "cleanroom-external",
+        "bucket": "cleanroom-backup-external",
+        "endpoint": "https://s3.cozy-modules-clean.10-0-91-154.nip.io",
+        "credentialSecretRef": "cleanroom-backup-credentials"
+      },
+      "restoreNamespace": "cleanroom-backup-restore"
+    },
+    "gateway": {
+      "tenant": {
+        "namespace": "tenant-root",
+        "name": "root"
+      },
+      "gatewayClass": "cilium",
+      "attachedNamespaces": []
+    },
+    "hubble": {
+      "clusterDomain": "cozy.local",
+      "metrics": [
+        "dns",
+        "drop",
+        "tcp"
+      ],
+      "privacyReview": "cleanroom-readiness-only"
+    },
+    "keycloak": {
+      "oidc": {
+        "issuer": "https://keycloak.cozy-modules-clean.10-0-91-154.nip.io/realms/cozy",
+        "realm": "cozy",
+        "clientId": "kubernetes",
+        "keycloakInternalUrl": "http://keycloak-http.cozy-keycloak.svc:8080/realms/cozy",
+        "emergencyAccessRef": "secret://cozy-modules-system/cozy-modules-emergency"
+      }
+    },
+    "opentelemetry": {
+      "rootMonitoring": {
+        "namespace": "tenant-root",
+        "name": "monitoring"
+      },
+      "storage": {
+        "className": "replicated",
+        "size": "5Gi",
+        "mode": "cluster",
+        "retentionPeriod": "14d"
+      },
+      "samplingPercentage": 10,
+      "childTenant": {
+        "namespace": "tenant-root",
+        "name": "cleantracing",
+        "create": true
+      }
+    },
+    "keda": {
+      "testNamespace": "cozy-modules-keda-test",
+      "triggerKind": "rabbitmq"
+    },
+    "knative": {},
+    "kserve": {},
+    "vast-ai": {},
+    "runpod": {},
+    "bootbox": {},
+    "nvidia-gpu-operator": {},
+    "hami": {},
+    "cozystack-baremetal": {},
+    "ubuntu": {},
+    "proxmox": {}
+  },
+  "modules": {
+    "ingress": {
+      "desired": "enabled"
+    },
+    "monitoring": {
+      "desired": "enabled"
+    },
+    "etcd": {
+      "desired": "enabled"
+    },
+    "computeplane": {
+      "desired": "enabled"
+    },
+    "seaweedfs": {
+      "desired": "enabled"
+    },
+    "nfs-csi": {
+      "desired": "enabled"
+    },
+    "velero": {
+      "desired": "enabled"
+    },
+    "gateway": {
+      "desired": "enabled"
+    },
+    "hubble": {
+      "desired": "enabled"
+    },
+    "keycloak": {
+      "desired": "enabled"
+    },
+    "opentelemetry": {
+      "desired": "enabled"
+    },
+    "keda": {
+      "desired": "enabled"
+    },
+    "knative": {
+      "desired": "disabled"
+    },
+    "kserve": {
+      "desired": "disabled"
+    },
+    "vast-ai": {
+      "desired": "disabled"
+    },
+    "runpod": {
+      "desired": "disabled"
+    },
+    "bootbox": {
+      "desired": "disabled"
+    },
+    "nvidia-gpu-operator": {
+      "desired": "disabled"
+    },
+    "hami": {
+      "desired": "disabled"
+    },
+    "cozystack-baremetal": {
+      "desired": "disabled"
+    },
+    "ubuntu": {
+      "desired": "disabled"
+    },
+    "proxmox": {
+      "desired": "disabled"
+    }
+  },
+  "clusterApiServer": "https://10.0.91.150:6443",
+  "delivery": {
+    "package": {
+      "reference": "oci://ghcr.io/homelab-lm/cozy-modules@sha256:b0d1be000fa86ddad76e43bba310b09e5698837fb5c51fe73154806334da17fb",
+      "pullSecretName": "cozy-modules-ghcr"
+    },
+    "manager": {
+      "namespace": "cozy-modules-system",
+      "image": "ghcr.io/homelab-lm/cozy-modules-manager@sha256:775d891b20e38b7fd851a267b1e10be7e2fad9862d992041d86279d19c4c0fa2",
+      "imagePullSecrets": [
+        {
+          "name": "cozy-modules-ghcr"
+        }
+      ],
+      "dashboardURL": "https://dashboard.cozy-modules-clean.10-0-91-154.nip.io",
+      "profile": "cleanroom",
+      "nodeSelector": {},
+      "audit": {
+        "existingClaim": ""
+      }
+    },
+    "auth": {
+      "proxy": {
+        "enabled": true,
+        "issuerURL": "https://keycloak.cozy-modules-clean.10-0-91-154.nip.io/realms/cozy",
+        "internalIssuerURL": "http://keycloak-http.cozy-keycloak.svc:8080/realms/cozy",
+        "clientSecretName": "cozy-modules-oidc-client",
+        "cookieSecretName": "cozy-modules-oauth2-proxy",
+        "trustedProxyCIDRs": [
+          "10.246.0.0/16"
+        ]
+      },
+      "emergency": {
+        "enabled": true,
+        "existingSecret": "cozy-modules-emergency"
+      },
+      "bootstrapUser": {
+        "enabled": true,
+        "username": "cleanroom-admin",
+        "firstName": "Cleanroom",
+        "lastName": "Administrator",
+        "email": "cleanroom-admin@example.invalid",
+        "emailVerified": true,
+        "groups": [
+          "cozystack-cluster-admin"
+        ],
+        "passwordSecretName": "cozy-modules-test-user",
+        "passwordSecretKey": "password",
+        "realmRef": {
+          "kind": "ClusterKeycloakRealm",
+          "name": "keycloakrealm-cozy"
+        }
+      }
+    },
+    "ingress": {
+      "enabled": true,
+      "className": "tenant-root",
+      "host": "modules.cozy-modules-clean.10-0-91-154.nip.io",
+      "tlsSecretName": "cozy-modules-tls"
+    }
+  },
+  "verification": {
+    "caSecret": {
+      "namespace": "cozy-modules-system",
+      "name": "cleanroom-ca",
+      "key": "ca.crt"
+    }
+  }
+}
