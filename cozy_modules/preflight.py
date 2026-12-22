@@ -7,6 +7,7 @@ import subprocess
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .catalog import CatalogError, dependency_order, load_catalog, load_profile
 from .recipes import load_recipes, render_recipe
@@ -468,9 +469,10 @@ def _manager_delivery_errors(delivery: Mapping[str, Any]) -> list[str]:
     if not isinstance(proxy, Mapping):
         return ["delivery.auth.proxy must be an object"]
     if proxy.get("enabled", True):
-        for key in ("issuerURL", "internalIssuerURL"):
-            if not _valid_endpoint(proxy.get(key)):
-                errors.append(f"delivery.auth.proxy.{key} must be a configured non-example URL")
+        if not _valid_endpoint(proxy.get("issuerURL")):
+            errors.append("delivery.auth.proxy.issuerURL must be a configured HTTPS URL")
+        if not _valid_endpoint(proxy.get("internalIssuerURL"), internal=True):
+            errors.append("delivery.auth.proxy.internalIssuerURL must be HTTPS or an in-cluster HTTP service URL")
         for key in ("clientSecretName", "clientSecretKey", "cookieSecretName", "cookieSecretKey"):
             if not isinstance(proxy.get(key), str) or not proxy[key]:
                 errors.append(f"delivery.auth.proxy.{key} must be non-empty")
@@ -537,8 +539,17 @@ def _immutable_image(value: str) -> bool:
     return bool(marker) and len(digest) == 64 and all(character in "0123456789abcdef" for character in digest)
 
 
-def _valid_endpoint(value: Any) -> bool:
-    return isinstance(value, str) and value.startswith("https://") and ".invalid" not in value and not value.startswith("<required:")
+def _valid_endpoint(value: Any, *, internal: bool = False) -> bool:
+    if not isinstance(value, str) or value.startswith("<required:"):
+        return False
+    try:
+        url = urlsplit(value)
+        host = url.hostname or ""
+    except ValueError:
+        return False
+    if not host or host.endswith(".invalid") or url.username or url.password:
+        return False
+    return url.scheme == "https" or (internal and url.scheme == "http" and (host.endswith(".svc") or ".svc." in host))
 
 
 def _valid_hostname(value: Any) -> bool:

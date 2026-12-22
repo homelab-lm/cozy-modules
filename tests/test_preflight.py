@@ -15,6 +15,14 @@ DELIVERY = ROOT / "profiles" / "delivery" / "manager-laboratory.json"
 
 
 class PreflightTests(TestCase):
+    def test_internal_keycloak_service_can_use_http(self):
+        from cozy_modules.preflight import _valid_endpoint
+
+        service = "http://keycloak-http.cozy-keycloak.svc:8080/realms/cozy"
+        self.assertTrue(_valid_endpoint(service, internal=True))
+        self.assertFalse(_valid_endpoint(service))
+        self.assertFalse(_valid_endpoint("http://example.com/realms/cozy", internal=True))
+
     def setUp(self) -> None:
         self.profile = load_profile(PROFILE)
         self.delivery = __import__("json").loads(DELIVERY.read_text())
