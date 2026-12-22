@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from gpu.providers.controller import cleanup, recover_submitted
-from gpu.providers.launch import launch_vast
+from gpu.providers.launch import launch_vast, reservation_cents
 from gpu.providers.ledger import BudgetLedger, BudgetPolicy, LedgerError
 from gpu.providers.lifecycle import RentalLimits, RentalSpec
 
@@ -55,7 +55,7 @@ class LedgerTests(unittest.TestCase):
         lease = self.ledger.reserve("request-1", "vast", 500, self.deadline)
         self.ledger.submitted(lease.key)
         provider = Provider([{"id": 7, "label": lease.label}])
-        self.assertEqual(recover_submitted(self.ledger, "vast", provider), ["bound:request-1"])
+        self.assertEqual(recover_submitted(self.ledger, "vast", provider, True), ["bound:request-1"])
 
     def test_launch_uses_ledger_label_and_validated_offer_price(self):
         adapter = VastLaunchMock()
@@ -63,6 +63,21 @@ class LedgerTests(unittest.TestCase):
         lease = launch_vast(self.ledger, adapter, "request-1", {"id": 9, "dph_total": 0.5}, spec)
         self.assertEqual(lease.resource_id, "7")
         self.assertEqual(adapter.calls, [(9, lease.label)])
+
+    def test_repeated_launch_does_not_send_second_provider_request(self):
+        adapter = VastLaunchMock()
+        spec = RentalSpec("cozy-modules-user", "RTX", "image", 10, RentalLimits(0.5, 1, 30))
+        offer = {"id": 9, "dph_total": 0.5}
+        launch_vast(self.ledger, adapter, "request-1", offer, spec)
+        launch_vast(self.ledger, adapter, "request-1", offer, spec)
+        self.assertEqual(len(adapter.calls), 1)
+
+    def test_reservation_uses_max_rate_and_reuses_persisted_deadline(self):
+        adapter = VastLaunchMock()
+        spec = RentalSpec("cozy-modules-user", "RTX", "image", 10, RentalLimits(0.5, 1, 30))
+        lease = launch_vast(self.ledger, adapter, "request-1", {"id": 9, "dph_total": 0.1}, spec)
+        self.assertEqual(lease.cents, reservation_cents(0.5, 30))
+        self.assertEqual(self.ledger.reserve("request-1", "vast", lease.cents, self.deadline).deadline, lease.deadline)
 
     def test_cleanup_will_not_delete_prefix_only_match(self):
         lease = self.ledger.reserve("request-1", "vast", 500, datetime.now(timezone.utc) - timedelta(seconds=1))
@@ -77,4 +92,19 @@ class LedgerTests(unittest.TestCase):
         provider = Provider([{"id": 7, "label": lease.label}])
         self.assertEqual(cleanup(self.ledger, "vast", provider, False), ["would-destroy:request-1"])
         self.assertEqual(provider.destroyed, [])
+
+    def test_dry_run_does_not_transition_submitted_or_cleanup(self):
+        lease = self.ledger.reserve("request-1", "vast", 500, datetime.now(timezone.utc) - timedelta(seconds=1))
+        self.ledger.submitted(lease.key)
+        provider = Provider([])
+        self.assertEqual(recover_submitted(self.ledger, "vast", provider, False), ["awaiting:request-1"])
+        self.assertEqual(cleanup(self.ledger, "vast", provider, False), ["awaiting:request-1"])
+        self.assertEqual(self.ledger.get(lease.key).state, "submitted")
+
+    def test_destroy_requires_fresh_absence(self):
+        lease = self.ledger.reserve("request-1", "vast", 500, datetime.now(timezone.utc) - timedelta(seconds=1))
+        self.ledger.bind(lease.key, "7")
+        provider = Provider([{"id": 7, "label": lease.label}])
+        self.assertEqual(cleanup(self.ledger, "vast", provider, True), ["retry:request-1"])
+        self.assertEqual(self.ledger.get(lease.key).state, "cleanup-pending")
 

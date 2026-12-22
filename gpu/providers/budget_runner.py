@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("Provider token environment variable is required.")
     adapter = VastAdapter(JsonTransport(VAST_ORIGIN, token)) if args.provider == "vast" else RunPodAdapter(JsonTransport(RUNPOD_ORIGIN, token))
     inventory = _inventory(args.provider, adapter)
-    actions = recover_submitted(ledger, args.provider, inventory)
+    actions = recover_submitted(ledger, args.provider, inventory, args.mode == "execute")
     actions.extend(cleanup(ledger, args.provider, inventory, args.mode == "execute"))
     print(json.dumps({"mode": args.mode, "provider": args.provider, "actions": actions}, sort_keys=True))
     return 0

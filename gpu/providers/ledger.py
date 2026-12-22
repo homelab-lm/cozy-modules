@@ -73,7 +73,7 @@ class BudgetLedger:
             db.execute("BEGIN IMMEDIATE")
             current = self._get(db, key)
             if current:
-                if (current.provider, current.cents, current.deadline) != (provider, cents, expires):
+                if (current.provider, current.cents) != (provider, cents):
                     raise LedgerError("Idempotency key conflicts with an existing reservation.")
                 return current
             campaign = self._total(db)
@@ -86,6 +86,21 @@ class BudgetLedger:
 
     def submitted(self, key: str) -> Lease:
         return self._transition(key, {"reserved"}, "submitted")
+
+    def claim_submission(self, key: str) -> tuple[Lease, bool]:
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            lease = self._require(db, key)
+            if lease.state == "submitted":
+                return lease, False
+            if lease.state != "reserved":
+                return lease, False
+            db.execute("UPDATE leases SET state = 'submitted' WHERE campaign = ? AND key = ?", (self.campaign, key))
+            return self._require(db, key), True
+
+    def get(self, key: str) -> Lease | None:
+        with self._connection() as db:
+            return self._get(db, key)
 
     def bind(self, key: str, resource_id: str) -> Lease:
         if not resource_id:
