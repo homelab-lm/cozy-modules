@@ -1,0 +1,16 @@
+enabled: false
+image:
+  repository: ""
+  digest: ""
+schedule: "*/5 * * * *"
+database:
+  existingClaim: ""
+  path: /var/lib/cozy/leases.db
+secrets:
+  vastCredential: ""
+  runpodCredential: ""
+controller:
+  campaign: ""
+  provider: ""
+  mode: dry-run
+imagePullSecrets: []

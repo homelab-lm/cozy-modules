@@ -1,0 +1,74 @@
+{{- if .Values.enabled }}
+{{- if or (not .Values.database.existingClaim) (not .Values.controller.campaign) (not .Values.controller.provider) (not .Values.image.digest) }}
+{{- fail "database.existingClaim, controller campaign/provider and image digest are required when enabled" }}
+{{- end }}
+{{- if not (regexMatch "^sha256:[0-9a-f]{64}$" .Values.image.digest) }}
+{{- fail "image.digest must be a sha256 digest" }}
+{{- end }}
+{{- if and (eq .Values.controller.provider "vast") (not .Values.secrets.vastCredential) }}
+{{- fail "secrets.vastCredential is required for provider vast" }}
+{{- end }}
+{{- if and (eq .Values.controller.provider "runpod") (not .Values.secrets.runpodCredential) }}
+{{- fail "secrets.runpodCredential is required for provider runpod" }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-%s-reaper" .Release.Name .Values.controller.provider | trunc 63 | trimSuffix "-" }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+          - name: reaper
+            image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
+            command: ["python", "-m", "gpu.providers.budget_runner"]
+            args: ["reconcile", "--database", {{ .Values.database.path | quote }}, "--campaign", {{ .Values.controller.campaign | quote }}, "--provider", {{ .Values.controller.provider | quote }}, "--mode", {{ .Values.controller.mode | quote }}]
+            securityContext:
+              runAsUser: 10001
+              runAsGroup: 10001
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            {{- if or .Values.secrets.vastCredential .Values.secrets.runpodCredential }}
+            env:
+            {{- if .Values.secrets.vastCredential }}
+            - name: COZY_VAST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.vastCredential | quote }}
+                  key: token
+            {{- end }}
+            {{- if .Values.secrets.runpodCredential }}
+            - name: COZY_RUNPOD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.runpodCredential | quote }}
+                  key: token
+            {{- end }}
+            {{- end }}
+            volumeMounts:
+            - name: ledger
+              mountPath: /var/lib/cozy
+          volumes:
+          - name: ledger
+            persistentVolumeClaim:
+              claimName: {{ .Values.database.existingClaim | quote }}
+{{- end }}
