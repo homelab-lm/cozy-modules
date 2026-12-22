@@ -48,6 +48,8 @@ spec:
               value: {{ printf "/app/profiles/%s.json" .Values.manager.profile | quote }}
             - name: COZY_MODULES_BIND
               value: 127.0.0.1
+            - name: KUBECONFIG
+              value: /etc/cozy-modules/kubeconfig
             - name: HOME
               value: /tmp
             - name: COZY_MODULES_DASHBOARD_URL
@@ -73,6 +75,9 @@ spec:
             - name: audit
               mountPath: /var/lib/cozy-modules
             {{- end }}
+            - name: kubeconfig
+              mountPath: /etc/cozy-modules
+              readOnly: true
             - name: cache
               mountPath: /tmp
         {{- if .Values.auth.proxy.enabled }}
@@ -91,6 +96,7 @@ spec:
             - --oidc-groups-claim=groups
             - --allowed-group={{ $.Values.manager.adminGroup }}
             - --upstream=http://127.0.0.1:8080/
+            - --upstream-timeout=90s
             - --http-address=0.0.0.0:4180
             - --redirect-url={{ .Values.auth.proxy.redirectURL | default (printf "https://%s/oauth2/callback" .Values.ingress.host) }}
             - --cookie-secure=true
@@ -150,6 +156,9 @@ spec:
           persistentVolumeClaim:
             claimName: {{ .Values.manager.audit.existingClaim }}
         {{- end }}
+        - name: kubeconfig
+          configMap:
+            name: cozy-modules-in-cluster-config
         - name: cache
           emptyDir: {}
 ---

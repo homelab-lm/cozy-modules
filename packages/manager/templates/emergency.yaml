@@ -41,6 +41,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.auth.emergency.existingSecret }}
                   key: {{ .Values.auth.emergency.passwordKey }}
+            - name: KUBECONFIG
+              value: /etc/cozy-modules/kubeconfig
             - name: HOME
               value: /tmp
             - name: COZY_MODULES_PROFILE
@@ -66,9 +68,15 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
+            - name: kubeconfig
+              mountPath: /etc/cozy-modules
+              readOnly: true
             - name: cache
               mountPath: /tmp
       volumes:
+        - name: kubeconfig
+          configMap:
+            name: cozy-modules-in-cluster-config
         - name: cache
           emptyDir: {}
 ---

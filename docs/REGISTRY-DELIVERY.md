@@ -51,3 +51,11 @@ The OIDC endpoint uses the root HTTPS ingress; Basic emergency access is a
 separate private port-forward to `service/cozy-modules-emergency`.
 
 GitHub Actions can publish to GHCR using the workflow's `packages: write` permission. The current local GitHub credential lacks the `packages` scope, so local GHCR publication is not a release path.
+
+The Dell root tenant has Cilium egress isolation. Apply the scoped
+`profiles/delivery/manager-ingress-policy.yaml` alongside the delivery profile
+after verifying the ingress controller selectors. It permits only controller
+traffic to the manager on TCP 4180. Chart 0.2.1 sets the NGINX response buffer
+for OIDC cookies and configures both manager deployments to use the projected
+service account token through a token-file kubeconfig. No credentials are
+embedded in that ConfigMap. The container image remains unchanged.
