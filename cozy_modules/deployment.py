@@ -11,6 +11,7 @@ from .apply import ApplyError
 
 MANAGER = "homelab.cozy-modules"
 NAMESPACE = "cozy-modules-system"
+TAP_LABEL = "apps.cozystack.io/marketplace-tap"
 
 
 def run_command(command: list[str], *, body: dict | None = None, timeout: int = 30) -> str:
@@ -76,18 +77,24 @@ def install_manager(profile: dict, kubeconfig: Path, *, execute: bool) -> dict:
         raise ApplyError("Manager PackageSource is not pinned to the requested OCI digest")
     run_command(kubectl + ["-n", source_ref["namespace"], "wait", "--for=condition=Ready",
                            f"ocirepository/{source_ref['name']}", "--timeout=5m"], timeout=310)
-    run_command(kubectl + ["wait", "--for=condition=Ready", f"packagesource/{MANAGER}", "--timeout=5m"], timeout=310)
+    # Cozystack withholds privileged component artifacts until an administrator
+    # creates or confirms the registration Package. Waiting for PackageSource
+    # Ready before this explicit confirmation would deadlock the installation.
     current = run_command(kubectl + ["get", "package", MANAGER, "--ignore-not-found", "-o", "json"]).strip()
     if current:
         document = json.loads(current)
-        if document.get("spec") != manifest["spec"]:
+        unconfirmed = document.get("metadata", {}).get("labels", {}).get(TAP_LABEL) == "true"
+        if document.get("spec") != manifest["spec"] or unconfirmed:
             patch = {"metadata": {"resourceVersion": document["metadata"]["resourceVersion"]}, "spec": manifest["spec"]}
+            if unconfirmed:
+                patch["metadata"]["labels"] = {TAP_LABEL: None}
             arguments = kubectl + ["patch", "package", MANAGER, "--type=merge", "-p", json.dumps(patch)]
             run_command(arguments + ["--dry-run=server"])
             run_command(arguments)
     else:
         run_command(kubectl + ["create", "--dry-run=server", "-f", "-"], body=manifest)
         run_command(kubectl + ["create", "-f", "-"], body=manifest)
+    run_command(kubectl + ["wait", "--for=condition=Ready", f"packagesource/{MANAGER}", "--timeout=5m"], timeout=310)
     run_command(kubectl + ["wait", "--for=condition=Ready", f"package/{MANAGER}", "--timeout=10m"], timeout=610)
     deadline = time.monotonic() + 600
     while time.monotonic() < deadline:

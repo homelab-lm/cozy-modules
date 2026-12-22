@@ -1,4 +1,5 @@
 import unittest
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,3 +44,30 @@ class ManagerDeploymentTest(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertEqual(result["manager"]["state"], "ready")
         self.assertTrue(result["login"]["success"])
+
+    def test_privileged_package_is_confirmed_before_waiting_for_source(self):
+        artifact = self.profile["delivery"]["package"]["reference"]
+        url, digest = artifact.rsplit("@", 1)
+        image = self.profile["delivery"]["manager"]["image"]
+        source = {"spec": {"sourceRef": {"name": "tap-test", "namespace": "cozy-system"}}}
+        repository = {"spec": {"url": url, "ref": {"digest": digest}}}
+        def response(command, **kwargs):
+            if "get" in command and "packagesource" in command:
+                return json.dumps(source)
+            if "get" in command and "ocirepository" in command:
+                return json.dumps(repository)
+            if "get" in command and "package" in command:
+                return ""
+            if "get" in command and "helmrelease" in command:
+                return json.dumps({"status": {"lastAttemptedRevision": "0.3.0"}})
+            if "get" in command and "deployment" in command:
+                return json.dumps({"spec": {"template": {"spec": {"containers": [{"name": "manager", "image": image}]}}}, "status": {"readyReplicas": 1}})
+            return ""
+        self.profile["delivery"]["auth"] = {"bootstrapUser": {"enabled": True}}
+        with patch("cozy_modules.deployment.run_command", side_effect=response) as command:
+            result = install_manager(self.profile, Path("config"), execute=True)
+        calls = command.call_args_list
+        created = next(i for i, call in enumerate(calls) if call.kwargs.get("body", {}).get("kind") == "Package" and "--dry-run=server" not in call.args[0])
+        waited = next(i for i, call in enumerate(calls) if "wait" in call.args[0] and "packagesource/homelab.cozy-modules" in call.args[0])
+        self.assertLess(created, waited)
+        self.assertEqual(result["state"], "ready")
