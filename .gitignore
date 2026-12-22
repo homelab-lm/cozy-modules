@@ -7,4 +7,5 @@ __pycache__/
 *.kubeconfig
 evidence/private/
 gpu/evidence/private/
+gpu/providers/vast-ai/private-*
 .DS_Store
