@@ -210,6 +210,18 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result["modules"][module.id]["state"], "enabled")
         self.assertFalse(result["modules"][module.id]["healthy"])
 
+    def test_computeplane_requires_deployment_and_nested_release_readiness(self) -> None:
+        module = load_catalog(Path(__file__).parents[1])["computeplane"]
+        tenant = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"computeplane": True}}))
+        tenant_module = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}}))
+        computeplane = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "WorkloadsReady", "status": "True"}]}}))
+        deployment = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"replicas": 5}, "status": {"availableReplicas": 4}}))
+        nested_release = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "False"}]}}))
+        with patch("cozy_modules.catalog.subprocess.run", side_effect=[tenant, tenant_module, computeplane, deployment, nested_release]):
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "enabled")
+        self.assertFalse(result["modules"][module.id]["healthy"])
+
     def test_keda_requires_package_release_and_operator_readiness(self) -> None:
         module = load_catalog(Path(__file__).parents[1])["keda"]
         package = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}}))

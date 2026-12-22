@@ -21,7 +21,9 @@
     "resources": [
       {"kind": "tenant", "namespace": "tenant-root", "name": "root", "field": "computeplane"},
       {"kind": "tenant-module", "namespace": "tenant-root", "name": "computeplane", "condition": "Ready"},
-      {"kind": "computeplane", "namespace": "tenant-root", "name": "computeplane", "condition": "WorkloadsReady"}
+      {"kind": "computeplane", "namespace": "tenant-root", "name": "computeplane", "condition": "WorkloadsReady"},
+      {"kind": "deployment", "namespace": "tenant-root", "name": "computeplane-cluster", "condition": "Available"},
+      {"kind": "helm-release", "namespace": "tenant-root", "name": "computeplane-cluster-cilium", "condition": "Ready"}
     ]
   },
   "verification": {
