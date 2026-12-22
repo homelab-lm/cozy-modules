@@ -175,6 +175,24 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(result["applied"][0]["module"], "ingress")
         self.assertEqual(result["errors"], [{"module": "etcd", "kind": "tenant-merge-patch", "error": "conflict", "attempts": []}])
 
+    def test_independent_native_module_continues_after_failure(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["etcd"]["desired"] = "enabled"
+        profile["modules"]["keda"]["desired"] = "enabled"
+
+        class FailingEtcd(Client):
+            def merge_patch(self, target, patch):
+                if patch["spec"].get("etcd") is True:
+                    raise RuntimeError("transient API failure")
+                return super().merge_patch(target, patch)
+
+        result = apply_profile(ROOT, profile, execute=True, client=FailingEtcd(self.resources))
+        self.assertFalse(result["success"])
+        self.assertEqual(result["failedModules"], ["etcd"])
+        self.assertEqual(result["readyModules"], ["keda"])
+
     def test_module_readiness_waits_after_all_module_operations(self):
         profile = copy.deepcopy(self.profile)
         for module in profile["modules"]:

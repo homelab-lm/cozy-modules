@@ -188,6 +188,28 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result["modules"][module.id]["state"], "enabled")
         self.assertTrue(result["modules"][module.id]["healthy"])
 
+    def test_computeplane_workloads_ready_is_required_for_health(self) -> None:
+        module = Module(
+            data={
+                "id": "computeplane", "category": "test", "scope": "tenant",
+                "activation": {"kind": "tenant-flag", "field": "computeplane"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"resources": [
+                    {"kind": "tenant", "namespace": "tenant-root", "name": "root", "field": "computeplane"},
+                    {"kind": "tenant-module", "namespace": "tenant-root", "name": "computeplane", "condition": "Ready"},
+                    {"kind": "computeplane", "namespace": "tenant-root", "name": "computeplane", "condition": "WorkloadsReady"},
+                ]},
+            },
+            path=Path("module.json"),
+        )
+        tenant = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"computeplane": True}}))
+        tenant_module = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}}))
+        computeplane = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "WorkloadsReady", "status": "False"}]}}))
+        with patch("cozy_modules.catalog.subprocess.run", side_effect=[tenant, tenant_module, computeplane]):
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "enabled")
+        self.assertFalse(result["modules"][module.id]["healthy"])
+
     def test_disabled_tenant_flag_does_not_read_missing_module(self) -> None:
         module = Module(
             data={

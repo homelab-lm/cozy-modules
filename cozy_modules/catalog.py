@@ -21,6 +21,7 @@ DNS_LABEL = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 PROBE_KINDS = {
     "backup-storage-location": "backupstoragelocations.velero.io",
     "csi-driver": "csidrivers.storage.k8s.io",
+    "computeplane": "computeplanes.apps.cozystack.io",
     "daemon-set": "daemonsets.apps",
     "deployment": "deployments.apps",
     "gateway": "gateways.gateway.networking.k8s.io",

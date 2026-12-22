@@ -17,6 +17,13 @@
     "version": "1.8.0",
     "package": "cozystack.computeplane-application"
   },
+  "statusProbe": {
+    "resources": [
+      {"kind": "tenant", "namespace": "tenant-root", "name": "root", "field": "computeplane"},
+      {"kind": "tenant-module", "namespace": "tenant-root", "name": "computeplane", "condition": "Ready"},
+      {"kind": "computeplane", "namespace": "tenant-root", "name": "computeplane", "condition": "WorkloadsReady"}
+    ]
+  },
   "verification": {
     "readiness": "The generated compute plane control plane and at least one configured worker report Ready.",
     "functional": "A disposable workload runs in the ComputePlane and its resources are isolated from the management tenant.",

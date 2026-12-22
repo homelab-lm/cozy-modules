@@ -156,8 +156,18 @@ def apply_profile(
     applied: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
+    failed_modules: set[str] = set()
+    ready_modules: list[str] = []
     for module_id in ordered:
         recipe = render_recipe(root, module_id, profile)
+        failed_dependencies = [dependency for dependency in modules[module_id].dependencies if dependency in failed_modules]
+        if failed_dependencies:
+            skipped.append({
+                "module": module_id,
+                "state": "blocked-by-failed-dependency",
+                "dependencies": failed_dependencies,
+            })
+            continue
         if recipe["state"] in {"manual", "adopted"}:
             skipped.extend(_skipped(module_id, operation) for operation in recipe["operations"])
             continue
@@ -165,6 +175,7 @@ def apply_profile(
             skipped.append({"module": module_id, "reason": recipe["state"], "blockers": recipe["blockers"]})
             continue
         module_applied: list[dict[str, Any]] = []
+        module_failed = False
         for operation in recipe["operations"]:
             if operation.get("apply") != "coordinator-window":
                 skipped.append(_skipped(module_id, operation))
@@ -184,21 +195,27 @@ def apply_profile(
                     "error": str(error),
                     "attempts": getattr(error, "evidence", []),
                 })
-                return _result(profile, execute, applied, skipped, errors, modules)
+                failed_modules.add(module_id)
+                module_failed = True
+                break
             result["module"] = module_id
             applied.append(result)
             module_applied.append(result)
+        if module_failed:
+            continue
         ready_states = {"applied", "created", "in-sync"}
         if execute and any(item["state"] in ready_states for item in module_applied):
             try:
                 readiness = kubernetes.wait_module(modules[module_id])
             except (ApplyError, RuntimeError) as error:
                 errors.append({"module": module_id, "kind": "module-readiness", "error": str(error)})
-                return _result(profile, execute, applied, skipped, errors, modules)
+                failed_modules.add(module_id)
+                continue
             for item in module_applied:
                 if item["state"] in ready_states:
                     item["readiness"] = readiness
-    return _result(profile, execute, applied, skipped, errors, modules)
+            ready_modules.append(module_id)
+    return _result(profile, execute, applied, skipped, errors, modules, ready_modules, failed_modules)
 
 
 def _apply_operation(
@@ -456,6 +473,8 @@ def _result(
     skipped: list[dict[str, Any]],
     errors: list[dict[str, Any]],
     modules: Mapping[str, Module],
+    ready_modules: list[str] | None = None,
+    failed_modules: set[str] | None = None,
 ) -> dict[str, Any]:
     disabled_external_runbooks = []
     selected = profile.get("modules", {})
@@ -475,4 +494,6 @@ def _result(
         "skipped": skipped,
         "disabledExternalRunbooks": sorted(disabled_external_runbooks),
         "errors": errors,
+        "readyModules": ready_modules or [],
+        "failedModules": sorted(failed_modules or set()),
     }
