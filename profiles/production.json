@@ -11,6 +11,30 @@
       "provider credentials, budget, and termination policy"
     ]
   },
+  "configuration": {
+    "ingress": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}},
+    "monitoring": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}, "storageClass": "<required:storage class>"},
+    "etcd": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}},
+    "computeplane": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}, "testWorkerCount": null},
+    "seaweedfs": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}, "bucketPrefix": "<required:bucket prefix>"},
+    "nfs-csi": {"nfs": {"server": "<required:NFS server>", "export": "<required:NFS export>"}, "storageClass": "<required:StorageClass>"},
+    "velero": {"backupStorage": {"name": "<required:BackupStorageLocation name>", "bucket": "<required:isolated bucket>", "endpoint": "<required:HTTPS endpoint>", "credentialSecretRef": "<required:secret-store reference>"}, "restoreNamespace": "<required:empty restore namespace>"},
+    "gateway": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}, "gatewayClass": "<required:GatewayClass>", "attachedNamespaces": null},
+    "hubble": {"clusterDomain": "<required:cluster domain>", "metrics": null, "privacyReview": "<required:privacy decision>"},
+    "keycloak": {"oidc": {"issuer": "<required:HTTPS issuer>", "realm": "<required:realm>", "clientId": "<required:client id>", "keycloakInternalUrl": "<required:verified Keycloak internal URL>", "emergencyAccessRef": "<required:private recovery runbook>"}},
+    "opentelemetry": {"rootMonitoring": {"namespace": "<required:root Monitoring namespace>", "name": "<required:root Monitoring name>"}, "storage": {"className": "<required:storage class>", "size": "<required:quantity>"}, "samplingPercentage": null, "childTenant": {"namespace": "<required:child namespace>", "name": "<required:child tenant>"}},
+    "keda": {"testNamespace": "<required:isolated test namespace>", "triggerKind": "<required:trigger kind>"},
+    "knative": {"namespace": "<required:adopted namespace>", "ingressClass": "<required:ingress class>"},
+    "kserve": {"namespace": "<required:adopted namespace>", "runtime": "<required:ServingRuntime>", "executionMode": "Standard"},
+    "bootbox": {"provisioning": {"vlan": "<required:isolated provisioning VLAN>", "machineInventoryRef": "<required:private asset record>", "dhcpScope": "<required:reserved DHCP range>"}},
+    "nvidia-gpu-operator": {"variant": "<required:default|vgpu|container>", "nodeSelector": "<required:dedicated GPU node selector>", "gpuOwnershipRef": "<required:private ownership decision>"},
+    "hami": {"tenantKubernetesRef": "<required:tenant Kubernetes application>", "gpuOperatorVariant": "default", "quotaPolicyRef": "<required:approved fractional GPU policy>"},
+    "cozystack-baremetal": {"gpuHostInventoryRef": "<required:private GPU host asset>", "ownershipMode": "<required:default|vgpu|container>", "maintenanceWindowRef": "<required:approved window>"},
+    "vast-ai": {"credentialRef": "<required:external credential reference>", "maximumBudgetUsd": null, "terminationPolicy": "<required:stop-and-destroy policy>", "label": "<required:provider label>"},
+    "runpod": {"credentialRef": "<required:external credential reference>", "maximumBudgetUsd": null, "terminationPolicy": "<required:stop-and-destroy policy>", "label": "<required:provider label>"},
+    "ubuntu": {"hostInventoryRef": "<required:private host asset>", "mode": "<required:inference-endpoint|generic-worker>", "networkPolicyRef": "<required:approved network policy>"},
+    "proxmox": {"hostInventoryRef": "<required:private host asset>", "guestRef": "<required:VM or CT reference>", "mode": "<required:vm-pci-passthrough|ct-device-policy>"}
+  },
   "modules": {
     "ingress": {"desired": "enabled"},
     "monitoring": {"desired": "enabled"},
