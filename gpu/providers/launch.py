@@ -17,7 +17,7 @@ def launch_vast(ledger: BudgetLedger, adapter: VastAdapter, idempotency_key: str
     spec.validate()
     rate = offer.get("dph_total")
     offer_id = offer.get("id")
-    if not isinstance(rate, (int, float)) or not isinstance(offer_id, int) or rate > spec.limits.max_hourly_usd:
+    if not isinstance(rate, (int, float)) or not isfinite(rate) or rate <= 0 or type(offer_id) is not int or offer_id <= 0 or rate > spec.limits.max_hourly_usd:
         raise ValueError("Vast offer does not satisfy the validated launch specification.")
     fingerprint = f"vast:{offer_id}:{spec.gpu}:{spec.image}:{spec.disk_gb}:{spec.limits.ttl_minutes}"
     lease = ledger.reserve(idempotency_key, "vast", reservation_cents(spec.limits.max_hourly_usd, spec.limits.ttl_minutes), _deadline(spec), fingerprint)
@@ -32,7 +32,7 @@ def launch_vast(ledger: BudgetLedger, adapter: VastAdapter, idempotency_key: str
 
 def launch_runpod(ledger: BudgetLedger, adapter: RunPodAdapter, idempotency_key: str, quoted_hourly_rate: float, spec: RentalSpec) -> Lease:
     spec.validate()
-    if quoted_hourly_rate <= 0 or quoted_hourly_rate > spec.limits.max_hourly_usd:
+    if not isfinite(quoted_hourly_rate) or quoted_hourly_rate <= 0 or quoted_hourly_rate > spec.limits.max_hourly_usd:
         raise ValueError("RunPod quote does not satisfy the validated launch specification.")
     fingerprint = f"runpod:{spec.gpu}:{spec.image}:{spec.disk_gb}:{spec.limits.ttl_minutes}"
     lease = ledger.reserve(idempotency_key, "runpod", reservation_cents(spec.limits.max_hourly_usd, spec.limits.ttl_minutes), _deadline(spec), fingerprint)

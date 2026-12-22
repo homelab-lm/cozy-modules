@@ -15,3 +15,10 @@ dry-run. Execute mode uses the provider token injected from a Secret and retains
 `cleanup-pending` when a destroy request fails. `packages/reaper` remains
 disabled until an operator supplies a persistent PVC, an immutable controller
 image and Secret references for provider tokens.
+
+The reservation is a conservative campaign ceiling for the quoted hourly rate
+and lease duration. Storage, bandwidth, tax, provider outages and delayed
+termination may change actual billing. Use provider-verified quotes, especially
+for RunPod, and monitor billing independently. The scheduler reports overdue
+unknown submissions and unconfirmed deletion while retaining their budget.
+Keep provider credentials and the persistent ledger outside source control.

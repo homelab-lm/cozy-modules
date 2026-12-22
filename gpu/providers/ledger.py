@@ -40,11 +40,13 @@ class Lease:
 
 class BudgetLedger:
     def __init__(self, path: str | Path, campaign: str, policy: BudgetPolicy):
-        if policy.campaign_cents <= 0 or any(not isinstance(value, int) or value <= 0 for value in policy.provider_cents.values()):
+        if (type(policy.campaign_cents) is not int or policy.campaign_cents <= 0
+                or not policy.provider_cents or set(policy.provider_cents) - {"vast", "runpod"}
+                or any(type(value) is not int or value <= 0 for value in policy.provider_cents.values())):
             raise LedgerError("Budget caps must be positive integer cents.")
-        self.path, self.campaign, self.policy = Path(path).resolve(), campaign, policy
-        if self.path.is_symlink() or not self.campaign:
+        if Path(path).is_symlink() or not campaign:
             raise LedgerError("Ledger path and campaign must be safe.")
+        self.path, self.campaign, self.policy = Path(path).resolve(), campaign, policy
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as db:
             db.execute("CREATE TABLE IF NOT EXISTS campaigns (campaign TEXT PRIMARY KEY, campaign_cents INTEGER NOT NULL, provider_cents TEXT NOT NULL)")
@@ -74,7 +76,7 @@ class BudgetLedger:
         return cls(database, campaign, BudgetPolicy(int(row[0]), json.loads(row[1])))
 
     def reserve(self, key: str, provider: str, cents: int, deadline: datetime, fingerprint: str = "") -> Lease:
-        if not key or cents <= 0 or provider not in self.policy.provider_cents or deadline.tzinfo is None:
+        if not key or type(cents) is not int or cents <= 0 or provider not in self.policy.provider_cents or deadline.tzinfo is None:
             raise LedgerError("Invalid reservation.")
         expires = deadline.astimezone(timezone.utc).isoformat()
         with self._connection() as db:
@@ -103,6 +105,8 @@ class BudgetLedger:
                 return lease, False
             if lease.state != "reserved":
                 return lease, False
+            if datetime.fromisoformat(lease.deadline) <= datetime.now(timezone.utc):
+                raise LedgerError("The reserved lease has expired.")
             db.execute("UPDATE leases SET state = 'submitted' WHERE campaign = ? AND key = ?", (self.campaign, key))
             return self._require(db, key), True
 

@@ -27,9 +27,11 @@ def main(argv: list[str] | None = None) -> int:
     adapter = VastAdapter(JsonTransport(VAST_ORIGIN, token)) if args.provider == "vast" else RunPodAdapter(JsonTransport(RUNPOD_ORIGIN, token))
     inventory = _inventory(args.provider, adapter)
     actions = recover_submitted(ledger, args.provider, inventory, args.mode == "execute")
-    actions.extend(cleanup(ledger, args.provider, inventory, args.mode == "execute"))
-    print(json.dumps({"mode": args.mode, "provider": args.provider, "actions": actions}, sort_keys=True))
-    return 0
+    cleanup_actions = cleanup(ledger, args.provider, inventory, args.mode == "execute")
+    alerts = [action for action in actions if action.startswith("error:")]
+    alerts.extend(action for action in cleanup_actions if action.startswith(("error:", "retry:", "awaiting:", "awaiting-bind:")))
+    print(json.dumps({"mode": args.mode, "provider": args.provider, "actions": actions + cleanup_actions, "alerts": alerts}, sort_keys=True))
+    return 1 if alerts and args.mode == "execute" else 0
 
 
 def _inventory(provider, adapter):

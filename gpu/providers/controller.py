@@ -54,16 +54,18 @@ def cleanup(ledger: BudgetLedger, provider: str, inventory: Inventory, execute: 
             if execute:
                 ledger.error(lease.key, "cleanup ownership mismatch")
             actions.append(f"error:{lease.key}")
+        elif lease.resource_id is None:
+            actions.append(f"awaiting-bind:{lease.key}")
         elif execute:
             try:
-                inventory.destroy(str(matches[0]["id"]))
-                remaining = [item for item in inventory.list_resources() if _matches(lease, item)]
+                inventory.destroy(lease.resource_id)
+                remaining = [item for item in inventory.list_resources() if str(item.get("id")) == lease.resource_id]
                 if remaining:
                     ledger.cleanup_pending(lease.key, "provider still lists the resource after destroy")
                     actions.append(f"retry:{lease.key}")
                     continue
-            except Exception as error:
-                ledger.cleanup_pending(lease.key, str(error)[:240])
+            except Exception:
+                ledger.cleanup_pending(lease.key, "Provider cleanup could not be confirmed.")
                 actions.append(f"retry:{lease.key}")
             else:
                 ledger.close(lease.key)

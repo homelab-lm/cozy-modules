@@ -14,10 +14,12 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: cozy-gpu-reaper
+  name: {{ printf "%s-%s-reaper" .Release.Name .Values.controller.provider | trunc 63 | trimSuffix "-" }}
 spec:
   schedule: {{ .Values.schedule | quote }}
   concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
       template:
