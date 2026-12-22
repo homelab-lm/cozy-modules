@@ -24,5 +24,288 @@
     "ubuntu": [{"kind":"runtime","date":"2026-12-21","environment":"Vast Ubuntu Desktop RTX 3090 VM","result":"Remote Ubuntu GPU VM functional","summary":"Ubuntu 22.04 with systemd exposed an RTX 3090 and supported a Ready standalone Kubernetes node.","scope":"Remote external VM only.","sources":["gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"],"checkedVersion":"Ubuntu 22.04","checkedRevision":null,"limitations":"Local Ubuntu GPU hardware remains pending.","staleness":"historical-only"}],
     "vast-ai": [{"kind":"runtime","date":"2026-12-21","environment":"Vast RTX 3090 rentals","result":"GPU VM and endpoint functional","summary":"A standalone VM ran K3s, GPU Operator, and HAMi; a separate Docker endpoint returned identical CUDA Linear results through direct OpenAI and local LiteLLM clients.","scope":"Disposable external rentals and loopback gateway.","sources":["gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md","gpu/providers/LIVE-VAST-INFERENCE-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"components":[{"name":"K3s","version":"1.37.4+k3s1"},{"name":"NVIDIA GPU Operator","version":"26.7.3"},{"name":"HAMi","version":"2.11.1"},{"name":"LiteLLM","version":"1.89.0"}],"limitations":"Production TLS and full LLM serving remain separate work.","staleness":"historical-only"}],
     "velero": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Restore verified","summary":"A CSI backup restored data into a new LINSTOR volume and the payload checksum matched; both backup locations were Available.","scope":"Disposable backup and restore path.","sources":["storage/RUNTIME-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Future native chart upgrades must preserve the CA trust configuration.","staleness":"unknown-until-live-revision-match"}]
-  }
+  },
+  "installations": [
+    {
+      "date": "2026-12-22T16:13:42.952197+00:00",
+      "cozystackVersion": "1.8.0",
+      "mode": "execute",
+      "success": false,
+      "profile": "cleanroom",
+      "clusterApiServer": "https://10.0.91.150:6443",
+      "commit": "590279882901b243879d86f3b9d1c2a7dc0a3172",
+      "preflight": {
+        "ready": true,
+        "profile": "cleanroom",
+        "deliveryProfile": "embedded",
+        "selectedModules": [
+          "computeplane",
+          "etcd",
+          "gateway",
+          "hubble",
+          "ingress",
+          "keda",
+          "keycloak",
+          "monitoring",
+          "nfs-csi",
+          "opentelemetry",
+          "seaweedfs",
+          "velero"
+        ],
+        "secretReferences": [
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cleanroom-ca",
+            "key": "ca.crt"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-emergency",
+            "key": "password"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-ghcr",
+            "type": "kubernetes.io/dockerconfigjson",
+            "key": ".dockerconfigjson"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-oauth2-proxy",
+            "key": "cookie-secret"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-oidc-client",
+            "key": "client-secret-key"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-test-user",
+            "key": "password"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-tls",
+            "key": "tls.crt"
+          },
+          {
+            "namespace": "cozy-system",
+            "name": "cozy-modules-ghcr",
+            "type": "kubernetes.io/dockerconfigjson",
+            "key": ".dockerconfigjson"
+          },
+          {
+            "namespace": "cozy-velero",
+            "name": "cleanroom-backup-credentials",
+            "key": "cloud"
+          }
+        ],
+        "foundation": {
+          "ready": true,
+          "cozystackVersion": "1.8.0",
+          "checked": [
+            "ciliumClusterwideNetworkPolicyCRD",
+            "ciliumNetworkPolicyCRD",
+            "monitoringStorageClass",
+            "networkingPackage",
+            "packagesRepository",
+            "platformHelmRelease",
+            "platformPackage",
+            "tenant"
+          ],
+          "monitoringStorageClass": "replicated"
+        }
+      },
+      "native": {
+        "profile": "cleanroom",
+        "execute": true,
+        "mode": "execute",
+        "success": false,
+        "applied": [
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "38145",
+            "resultResourceVersion": "38805",
+            "module": "ingress",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "ingress"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "ingress"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "38808",
+            "resultResourceVersion": "40504",
+            "module": "monitoring",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "monitoring"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "monitoring"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "40596",
+            "resultResourceVersion": "57535",
+            "module": "etcd",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "etcd"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "etcd"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "58863",
+            "resultResourceVersion": "58880",
+            "module": "computeplane",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "computeplane"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "computeplane"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "58889",
+            "resultResourceVersion": "62062",
+            "module": "seaweedfs"
+          }
+        ],
+        "skipped": [],
+        "disabledExternalRunbooks": [
+          "proxmox",
+          "runpod",
+          "ubuntu",
+          "vast-ai"
+        ],
+        "errors": [
+          {
+            "module": "seaweedfs",
+            "kind": "module-readiness",
+            "error": "Module seaweedfs did not reach the declared readiness probes: {'state': 'present', 'healthy': False, 'evidence': [{'state': 'unready', 'healthy': False, 'probe': {'kind': 'tenant-module', 'namespace': 'tenant-root', 'name': 'seaweedfs', 'condition': 'Ready'}}]}"
+          }
+        ]
+      },
+      "durationSeconds": 2060.071,
+      "commandDurationSeconds": 2063.011
+    }
+  ]
 }
