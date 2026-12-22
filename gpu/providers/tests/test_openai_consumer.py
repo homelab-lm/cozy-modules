@@ -66,17 +66,17 @@ class OpenAIConsumerTests(unittest.TestCase):
         with self.assertRaises(ProviderError):
             InferenceEndpoint("http://provider.example/v1", "tiny-model").validate()
 
-    def test_redacts_token_like_http_errors(self):
+    def test_redacts_untrusted_http_errors(self):
         opener = Mock()
         opener.open.side_effect = HTTPError(
             "https://provider.example/v1/models",
             401,
             "Unauthorized",
             {},
-            io.BytesIO(b'{"error":{"message":"token rejected"}}'),
+            io.BytesIO(b'{"error":{"message":"secret rejected"}}'),
         )
         consumer = OpenAIConsumer(self.endpoint(), "secret", opener)
-        with self.assertRaisesRegex(ProviderError, r"HTTP 401\."):
+        with self.assertRaisesRegex(ProviderError, r"HTTP 401\.$"):
             consumer.list_models()
 
 

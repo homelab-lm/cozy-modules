@@ -81,8 +81,8 @@ def make_handler(state: EndpointState) -> type[BaseHTTPRequestHandler]:
             )
 
         def _authorized(self) -> bool:
-            value = self.headers.get("Authorization", "")
-            return hmac.compare_digest(value, f"Bearer {state.token}")
+            value = self.headers.get("Authorization", "").encode("utf-8")
+            return hmac.compare_digest(value, f"Bearer {state.token}".encode("utf-8"))
 
         def _body(self) -> dict | None:
             try:

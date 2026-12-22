@@ -8,14 +8,9 @@ import json
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
-from .lifecycle import MAX_RESPONSE_BYTES, ProviderError, read_secret
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, request, fp, code, message, headers, target):
-        return None
+from .lifecycle import MAX_RESPONSE_BYTES, NoRedirect, ProviderError, read_secret
 
 
 @dataclass(frozen=True)
@@ -116,9 +111,8 @@ class OpenAIConsumer:
             with self.opener.open(request, timeout=30) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except HTTPError as error:
-            raw = error.read(4097)
             error.close()
-            raise ProviderError(self._http_error(error.code, raw)) from None
+            raise ProviderError(f"Inference endpoint returned HTTP {error.code}.") from None
         except (URLError, OSError, TimeoutError):
             raise ProviderError("Inference endpoint request failed.") from None
         if len(raw) > MAX_RESPONSE_BYTES:
@@ -130,20 +124,6 @@ class OpenAIConsumer:
         if not isinstance(data, dict):
             raise ProviderError("Inference endpoint returned an unexpected response.")
         return data
-
-    @staticmethod
-    def _http_error(status: int, raw: bytes) -> str:
-        try:
-            data = json.loads(raw)
-        except ValueError:
-            return f"Inference endpoint returned HTTP {status}."
-        detail = data.get("error") if isinstance(data, dict) else None
-        if isinstance(detail, dict):
-            detail = detail.get("message")
-        if isinstance(detail, str) and "token" not in detail.lower() and "key" not in detail.lower():
-            return f"Inference endpoint returned HTTP {status}: {detail[:240]}"
-        return f"Inference endpoint returned HTTP {status}."
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
