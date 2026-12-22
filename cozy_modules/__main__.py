@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .catalog import CatalogError, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog
+from .reconcile import plan_recipe_drift
 
 
 def parser() -> argparse.ArgumentParser:
@@ -41,6 +42,7 @@ def main() -> int:
         if arguments.command == "validate":
             output = {"valid": True, "modules": sorted(modules)}
         elif arguments.command == "plan":
+            profile = load_profile(arguments.profile)
             observed = (
                 read_status_snapshot(arguments.snapshot)
                 if arguments.snapshot
@@ -50,11 +52,24 @@ def main() -> int:
             )
             output = profile_plan(
                 modules,
-                load_profile(arguments.profile),
+                profile,
                 arguments.operation,
                 observed,
                 live=arguments.live,
             )
+            if arguments.live:
+                output["configuration"] = {
+                    item["id"]: plan_recipe_drift(arguments.catalog, item["id"], profile, arguments.kubeconfig)
+                    for item in output["targets"]
+                }
+            else:
+                output["configuration"] = {
+                    item["id"]: {
+                        "state": "unknown",
+                        "reason": "Configuration drift requires a live allowlisted read.",
+                    }
+                    for item in output["targets"]
+                }
         else:
             snapshot = (
                 read_status_snapshot(arguments.snapshot)

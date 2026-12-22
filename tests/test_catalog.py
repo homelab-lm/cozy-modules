@@ -236,6 +236,21 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result["modules"][module.id]["state"], "present")
         self.assertIsNone(result["modules"][module.id]["healthy"])
 
+    def test_deployment_available_falls_back_to_replica_counts(self) -> None:
+        module = Module(
+            data={
+                "id": "controller", "category": "test", "scope": "platform",
+                "activation": {"kind": "adopted"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"kind": "deployment", "namespace": "system", "name": "controller", "condition": "Available"},
+            },
+            path=Path("module.json"),
+        )
+        resource = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"replicas": 1}, "status": {"availableReplicas": 1}}))
+        with patch("cozy_modules.catalog.subprocess.run", return_value=resource):
+            result = kubectl_status({module.id: module})
+        self.assertTrue(result["modules"][module.id]["healthy"])
+
     def test_snapshot_plan_reports_noop_drift_unknown_and_error(self) -> None:
         modules = validate_catalog(ROOT / "catalog")
         profile = load_profile(ROOT / "laboratory.json")

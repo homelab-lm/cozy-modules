@@ -185,18 +185,21 @@ def _verification_errors(root: Path, modules: Mapping[str, Module]) -> list[str]
         errors.append(f"{matrix}: missing module evidence: {', '.join(missing)}")
     if extra:
         errors.append(f"{matrix}: evidence for unknown modules: {', '.join(extra)}")
-    for module_id, entry in entries.items():
-        if not isinstance(entry, dict):
-            errors.append(f"{matrix}: {module_id} evidence must be an object")
+    for module_id, evidence_entries in entries.items():
+        if not isinstance(evidence_entries, list) or not evidence_entries:
+            errors.append(f"{matrix}: {module_id} evidence must be a non-empty array")
             continue
-        for field in ("result", "summary"):
-            if not isinstance(entry.get(field), str) or not entry[field].strip():
-                errors.append(f"{matrix}: {module_id} requires a non-empty {field}")
-        if "evidence" in entry and (
-            not isinstance(entry["evidence"], list) or not entry["evidence"]
-            or not all(isinstance(item, str) and item.strip() for item in entry["evidence"])
-        ):
-            errors.append(f"{matrix}: {module_id} evidence must be a non-empty string array")
+        for index, entry in enumerate(evidence_entries):
+            prefix = f"{matrix}: {module_id}[{index}]"
+            if not isinstance(entry, dict):
+                errors.append(f"{prefix} must be an object")
+                continue
+            for field in ("result", "summary"):
+                if not isinstance(entry.get(field), str) or not entry[field].strip():
+                    errors.append(f"{prefix} requires a non-empty {field}")
+            sources = entry.get("sources")
+            if not isinstance(sources, list) or not sources or not all(isinstance(item, str) and item.strip() for item in sources):
+                errors.append(f"{prefix} sources must be a non-empty string array")
     return errors
 
 
@@ -523,6 +526,10 @@ def _resource_ready(probe: Mapping[str, Any], resource: Mapping[str, Any]) -> bo
     status, spec = resource.get("status", {}), resource.get("spec", {})
     if kind == "service" and condition == "LoadBalancer":
         return bool(status.get("loadBalancer", {}).get("ingress"))
+    if kind == "deployment" and condition in {"Ready", "Available"}:
+        desired = spec.get("replicas", 1)
+        available = status.get("availableReplicas")
+        return isinstance(desired, int) and desired > 0 and available == desired
     if kind == "stateful-set" and condition == "Ready":
         return spec.get("replicas", 1) > 0 and status.get("readyReplicas") == spec.get("replicas", 1)
     if kind == "daemon-set" and condition == "Ready":
