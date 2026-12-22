@@ -62,6 +62,10 @@ def main() -> int:
                     item["id"]: plan_recipe_drift(arguments.catalog, item["id"], profile, arguments.kubeconfig)
                     for item in output["targets"]
                 }
+                output["safeToApply"] = output["safeToApply"] and all(
+                    result["state"] == "in-sync"
+                    for result in output["configuration"].values()
+                )
             else:
                 output["configuration"] = {
                     item["id"]: {

@@ -171,35 +171,17 @@ def _verification_errors(root: Path, modules: Mapping[str, Module]) -> list[str]
     if not matrix.is_file():
         return []
     try:
-        data = read_json(matrix)
+        from .evidence import load_evidence
+
+        entries = load_evidence(root)
     except CatalogError as error:
         return [str(error)]
-    entries = data.get("modules")
-    if not isinstance(data.get("asOf"), str) or not data["asOf"]:
-        return [f"{matrix}: asOf must be a non-empty string"]
-    if not isinstance(entries, dict):
-        return [f"{matrix}: modules must be an object"]
     errors: list[str] = []
     missing, extra = sorted(set(modules) - set(entries)), sorted(set(entries) - set(modules))
     if missing:
         errors.append(f"{matrix}: missing module evidence: {', '.join(missing)}")
     if extra:
         errors.append(f"{matrix}: evidence for unknown modules: {', '.join(extra)}")
-    for module_id, evidence_entries in entries.items():
-        if not isinstance(evidence_entries, list) or not evidence_entries:
-            errors.append(f"{matrix}: {module_id} evidence must be a non-empty array")
-            continue
-        for index, entry in enumerate(evidence_entries):
-            prefix = f"{matrix}: {module_id}[{index}]"
-            if not isinstance(entry, dict):
-                errors.append(f"{prefix} must be an object")
-                continue
-            for field in ("result", "summary"):
-                if not isinstance(entry.get(field), str) or not entry[field].strip():
-                    errors.append(f"{prefix} requires a non-empty {field}")
-            sources = entry.get("sources")
-            if not isinstance(sources, list) or not sources or not all(isinstance(item, str) and item.strip() for item in sources):
-                errors.append(f"{prefix} sources must be a non-empty string array")
     return errors
 
 
@@ -299,7 +281,7 @@ def profile_plan(
                 "activation": module.data["activation"],
                 "requiresApproval": module.data["activation"].get("requiresApproval", True),
                 "verification": module.data["verification"],
-                **_plan_target(operation, current, module_id in blocker_ids),
+                **_plan_target(module, operation, current, module_id in blocker_ids),
             }
         )
     return {
@@ -310,7 +292,9 @@ def profile_plan(
         "changes": items,
         "targets": items,
         "blockers": blockers,
-        "safeToApply": not blockers,
+        "safeToApply": bool(observed is not None)
+        and not blockers
+        and all(item["decision"] in {"no-op", "actionable"} for item in items),
         "note": (
             "This compares current live observations and does not execute Kubernetes or provider changes."
             if live
@@ -319,9 +303,11 @@ def profile_plan(
     }
 
 
-def _plan_target(operation: str, observed: Any, blocked: bool) -> dict[str, Any]:
+def _plan_target(module: Module, operation: str, observed: Any, blocked: bool) -> dict[str, Any]:
     if blocked:
         return {"observation": "blocked", "decision": "blocked", "observed": observed}
+    if module.data["activation"]["kind"] in {"adopted", "external"}:
+        return {"observation": "manual", "decision": "manual", "observed": observed}
     if not isinstance(observed, Mapping):
         return {"observation": "unobserved", "decision": "actionable", "observed": None}
     state, healthy = observed.get("state", "unknown"), observed.get("healthy")

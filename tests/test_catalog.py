@@ -50,7 +50,7 @@ class CatalogTests(unittest.TestCase):
     def test_plan_never_applies_changes(self) -> None:
         modules = validate_catalog(ROOT / "catalog")
         plan = profile_plan(modules, load_profile(ROOT / "laboratory.json"), "enable")
-        self.assertTrue(plan["safeToApply"])
+        self.assertFalse(plan["safeToApply"])
         self.assertEqual([item["id"] for item in plan["changes"]], ["root-service", "backup-service"])
         self.assertIn("does not execute", plan["note"])
 
@@ -277,6 +277,22 @@ class CatalogTests(unittest.TestCase):
         self.assertFalse(plan["live"])
         self.assertEqual(plan["mode"], "offline-proposal")
         self.assertIn("not live state", plan["note"])
+
+    def test_external_and_adopted_targets_are_manual(self) -> None:
+        modules = {
+            "external": Module(
+                {"id": "external", "scope": "external", "activation": {"kind": "external"}, "dependencies": [], "verification": "test"},
+                Path("external.json"),
+            ),
+            "adopted": Module(
+                {"id": "adopted", "scope": "platform", "activation": {"kind": "adopted"}, "dependencies": [], "verification": "test"},
+                Path("adopted.json"),
+            ),
+        }
+        profile = {"id": "manual", "modules": {"external": {"desired": "enabled"}, "adopted": {"desired": "enabled"}}}
+        plan = profile_plan(modules, profile, "enable", {"modules": {}})
+        self.assertFalse(plan["safeToApply"])
+        self.assertEqual({item["decision"] for item in plan["targets"]}, {"manual"})
 
     def test_repository_catalog_reconciles_all_module_evidence(self) -> None:
         root = Path(__file__).resolve().parents[1]
