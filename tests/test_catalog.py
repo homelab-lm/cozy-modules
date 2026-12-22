@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-from cozy_modules.catalog import CatalogError, Module, dependency_order, kubectl_status, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog, validate_module
+from cozy_modules.catalog import CatalogError, Module, dependency_order, kubectl_status, load_catalog, load_profile, profile_plan, read_status_snapshot, status_report, validate_catalog, validate_module
 
 
 ROOT = Path(__file__).parent / "fixtures"
@@ -208,6 +208,16 @@ class CatalogTests(unittest.TestCase):
         with patch("cozy_modules.catalog.subprocess.run", side_effect=[tenant, tenant_module, computeplane]):
             result = kubectl_status({module.id: module})
         self.assertEqual(result["modules"][module.id]["state"], "enabled")
+        self.assertFalse(result["modules"][module.id]["healthy"])
+
+    def test_keda_requires_package_release_and_operator_readiness(self) -> None:
+        module = load_catalog(Path(__file__).parents[1])["keda"]
+        package = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}}))
+        release = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}}))
+        operator = SimpleNamespace(returncode=0, stdout=json.dumps({"spec": {"replicas": 1}, "status": {"availableReplicas": 0}}))
+        with patch("cozy_modules.catalog.subprocess.run", side_effect=[package, release, operator]):
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "present")
         self.assertFalse(result["modules"][module.id]["healthy"])
 
     def test_disabled_tenant_flag_does_not_read_missing_module(self) -> None:

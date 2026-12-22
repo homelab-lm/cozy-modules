@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
-from .catalog import CatalogError, Module, dependency_order, kubectl_status, load_catalog
+from .catalog import CatalogError, Module, _read_probe, dependency_order, kubectl_status, load_catalog
 from .reconcile import RESOURCES, ReadError, read_target
 from .recipes import render_recipe
 
@@ -35,7 +35,7 @@ class KubernetesClient(Protocol):
 
     def wait_target(self, target: Mapping[str, Any]) -> dict[str, Any]: ...
 
-    def wait_module(self, module: Module) -> Mapping[str, Any]: ...
+    def wait_module(self, module: Module, profile: Mapping[str, Any]) -> Mapping[str, Any]: ...
 
 
 class KubectlClient:
@@ -116,16 +116,46 @@ class KubectlClient:
             time.sleep(2)
         raise ApplyError("Dependent native target did not appear.")
 
-    def wait_module(self, module: Module) -> Mapping[str, Any]:
+    def wait_module(self, module: Module, profile: Mapping[str, Any]) -> Mapping[str, Any]:
         deadline = time.monotonic() + self.timeout_seconds
         last: Mapping[str, Any] | None = None
         while time.monotonic() < deadline:
             observation = kubectl_status({module.id: module}, self.kubeconfig)["modules"][module.id]
             last = observation
             if observation.get("healthy") is True:
-                return observation
+                if module.id != "opentelemetry":
+                    return observation
+                child = self._wait_opentelemetry_child(profile)
+                return dict(observation, child=child)
             time.sleep(2)
         raise ApplyError(f"Module {module.id} did not reach the declared readiness probes: {last}")
+
+    def _wait_opentelemetry_child(self, profile: Mapping[str, Any]) -> Mapping[str, Any]:
+        configuration = profile.get("configuration", {})
+        child = configuration.get("opentelemetry", {}).get("childTenant", {}) if isinstance(configuration, Mapping) else {}
+        if not isinstance(child, Mapping) or not isinstance(child.get("name"), str) or not isinstance(child.get("namespace"), str):
+            raise ApplyError("OpenTelemetry child Tenant configuration is invalid.")
+        tenant = self.wait_target({
+            "apiVersion": "apps.cozystack.io/v1alpha1",
+            "kind": "Tenant",
+            "name": child["name"],
+            "namespace": child["namespace"],
+        })
+        namespace = tenant.get("status", {}).get("namespace")
+        if not isinstance(namespace, str) or not namespace:
+            namespace = f"tenant-{child['name']}"
+        probes = [
+            {"kind": "tenant-module", "name": "monitoring", "namespace": namespace, "condition": "Ready"},
+            {"kind": "deployment", "name": "otel-traces", "namespace": namespace, "condition": "Available"},
+        ]
+        deadline = time.monotonic() + self.timeout_seconds
+        last: list[dict[str, Any]] = []
+        while time.monotonic() < deadline:
+            last = [_read_probe(probe, self.kubeconfig) for probe in probes]
+            if all(item.get("healthy") is True for item in last):
+                return {"namespace": namespace, "evidence": last}
+            time.sleep(2)
+        raise ApplyError(f"OpenTelemetry child monitoring did not become Ready: {last}")
 
 
 def apply_profile(
@@ -207,7 +237,7 @@ def apply_profile(
         ready_states = {"applied", "created", "in-sync"}
         if execute and any(item["state"] in ready_states for item in module_applied):
             try:
-                readiness = kubernetes.wait_module(modules[module_id])
+                readiness = kubernetes.wait_module(modules[module_id], profile)
             except (ApplyError, RuntimeError) as error:
                 errors.append({"module": module_id, "kind": "module-readiness", "error": str(error)})
                 failed_modules.add(module_id)

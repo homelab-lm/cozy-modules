@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from cozy_modules.apply import ApplyError, ConflictError, KubectlClient, apply_profile
-from cozy_modules.catalog import load_profile
+from cozy_modules.catalog import load_catalog, load_profile
 
 
 ROOT = Path(__file__).parents[1]
@@ -50,7 +50,7 @@ class Client:
             raise ApplyError("Dependent native target did not appear.")
         return current
 
-    def wait_module(self, module):
+    def wait_module(self, module, profile):
         self.waits.append(module.id)
         return {"state": "enabled", "healthy": True, "evidence": [{"probe": module.id}]}
 
@@ -269,6 +269,20 @@ class ApplyTests(unittest.TestCase):
             with self.assertRaisesRegex(ApplyError, "due to a conflict"):
                 client.merge_patch(target, {"metadata": {"resourceVersion": "7"}})
         self.assertEqual(run.call_count, 1)
+
+    def test_opentelemetry_wait_discovers_child_tenant_namespace(self):
+        modules = load_catalog(ROOT)
+        profile = copy.deepcopy(self.profile)
+        profile["configuration"]["opentelemetry"]["childTenant"] = {
+            "namespace": "tenant-root", "name": "cleantracing", "create": False,
+        }
+        client = KubectlClient(timeout_seconds=1)
+        with patch("cozy_modules.apply.kubectl_status", return_value={"modules": {"opentelemetry": {"healthy": True}}}), patch.object(
+            client, "_wait_opentelemetry_child", return_value={"namespace": "tenant-cleantracing", "evidence": []}
+        ) as child_wait:
+            result = client.wait_module(modules["opentelemetry"], profile)
+        self.assertEqual(result["child"]["namespace"], "tenant-cleantracing")
+        child_wait.assert_called_once_with(profile)
 
     def test_conflict_retries_after_only_status_metadata_changes(self):
         profile = copy.deepcopy(self.profile)
