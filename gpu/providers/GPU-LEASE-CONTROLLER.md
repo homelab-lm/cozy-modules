@@ -1,0 +1,15 @@
+# Persistent GPU rental control
+
+`BudgetLedger` reserves campaign and provider budgets in SQLite before any
+explicit launch caller contacts a provider. Amounts use integer cents and a
+WAL transaction so concurrent controllers cannot oversubscribe a campaign.
+
+The caller records `submitted` before the provider request. On a timeout or a
+lost response it lists resources and binds only a single exact ownership label.
+It never retries a paid create automatically. A collision of exact labels is an
+error requiring operator review.
+
+The controller never starts a rental. The scheduled runner only recovers known
+submissions and cleans overdue exact ID-plus-label leases. Its default mode is
+dry-run. `packages/reaper` is disabled until an operator supplies a persistent
+PVC, an immutable controller image and Secret references for provider tokens.

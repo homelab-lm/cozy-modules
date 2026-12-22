@@ -1,0 +1,45 @@
+{{- if .Values.enabled }}
+{{- if or (not .Values.database.existingClaim) (not .Values.controller.campaign) }}
+{{- fail "database.existingClaim and controller.campaign are required when enabled" }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cozy-gpu-reaper
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+          - name: reaper
+            image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+            args: ["reconcile", "--database", {{ .Values.database.path | quote }}, "--campaign", {{ .Values.controller.campaign | quote }}, "--mode", {{ .Values.controller.mode | quote }}]
+            {{- if or .Values.secrets.vastCredential .Values.secrets.runpodCredential }}
+            env:
+            {{- if .Values.secrets.vastCredential }}
+            - name: COZY_VAST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.vastCredential | quote }}
+                  key: token
+            {{- end }}
+            {{- if .Values.secrets.runpodCredential }}
+            - name: COZY_RUNPOD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.runpodCredential | quote }}
+                  key: token
+            {{- end }}
+            {{- end }}
+            volumeMounts:
+            - name: ledger
+              mountPath: /var/lib/cozy
+          volumes:
+          - name: ledger
+            persistentVolumeClaim:
+              claimName: {{ .Values.database.existingClaim | quote }}
+{{- end }}

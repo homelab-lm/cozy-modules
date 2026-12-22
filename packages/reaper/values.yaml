@@ -1,0 +1,14 @@
+enabled: false
+image:
+  repository: ghcr.io/homelab-lm/cozy-gpu-controller
+  tag: "0.2.0"
+schedule: "*/5 * * * *"
+database:
+  existingClaim: ""
+  path: /var/lib/cozy/leases.db
+secrets:
+  vastCredential: ""
+  runpodCredential: ""
+controller:
+  campaign: ""
+  mode: dry-run
