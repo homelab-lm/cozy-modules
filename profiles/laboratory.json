@@ -16,7 +16,7 @@
     "gateway": {"tenant": {"namespace": "tenant-root", "name": "root"}, "gatewayClass": "cilium", "attachedNamespaces": []},
     "hubble": {"clusterDomain": "cozy.local", "metrics": ["dns", "drop", "tcp", "flow", "port-distribution", "icmp", "httpV2:exemplars=true;labelsContext=source_ip,source_namespace,source_workload,destination_ip,destination_namespace,destination_workload,traffic_direction"], "privacyReview": "lab-network-observability"},
     "keycloak": {"oidc": {"issuer": "https://keycloak.cozy-vlab-dell.10-0-91-190.nip.io/realms/cozy", "realm": "cozy", "clientId": "kubernetes", "keycloakInternalUrl": "http://keycloak-http.cozy-keycloak.svc:8080/realms/cozy", "emergencyAccessRef": "private://cozy-vlab-dell/emergency-admin"}},
-    "opentelemetry": {"rootMonitoring": {"namespace": "tenant-root", "name": "monitoring"}, "storage": {"className": "replicated", "size": "1Gi"}, "samplingPercentage": 10, "childTenant": {"namespace": "<required:isolated child namespace>", "name": "<required:isolated child tenant>"}},
+    "opentelemetry": {"rootMonitoring": {"namespace": "tenant-root", "name": "monitoring"}, "storage": {"className": "replicated", "size": "5Gi", "mode": "cluster", "retentionPeriod": "14d"}, "samplingPercentage": 10, "childTenant": {"namespace": "<required:isolated child namespace>", "name": "<required:isolated child tenant>"}},
     "keda": {"testNamespace": "cozy-modules-keda-test", "triggerKind": "rabbitmq"},
     "knative": {"namespace": "knative-serving", "ingressClass": "kourier.ingress.networking.knative.dev"},
     "kserve": {"namespace": "kserve", "runtime": "sklearnserver", "executionMode": "Standard"},
