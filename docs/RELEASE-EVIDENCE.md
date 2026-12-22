@@ -36,3 +36,71 @@ This proves the candidate manager's registration, availability, authentication, 
 | Cluster audit | 11/11 nodes Ready, 159/159 HelmReleases Ready, 36/36 PVCs Bound; existing Coolify and Dokploy Ready; both BSLs Available |
 
 The stable artifact replaces the candidate through the existing pinned OCIRepository and preserves the installed Package identity. The port forward reconnected following the manager deployment rollout. Credential material remains outside Git. The [acceptance summary](FINAL-STATUS.md) records the physical and child-tenant follow-up gates.
+
+## v0.2.0 and the v0.2.1 laboratory delivery fix
+
+December 22, 2026 — `cozy-vlab-dell`. The workstream results and acceptance
+criteria are tracked in [the roadmap](V0.2-ROADMAP.md) and [issue #64](https://github.com/homelab-lm/cozy-modules/issues/64).
+
+| Check | Result |
+|---|---|
+| Runtime image source | `39b35200afe5123eb8411d58fcbc28c5150f9406` |
+| Runtime image | `registry-miguel.cozy-vlab-dell.10-0-91-190.nip.io/homelab/cozy-modules-manager@sha256:54d1e746fbc4a356245a13bcdc0f4239289fa37fcc060622949cd3cee700bd86` |
+| Initial package source | `a79a6b28aabb0117df36ba55e40de25900b1d5ff` |
+| Initial package tag/digest | `v0.2.0` / `sha256:9b1cbc8ca54d8d2dc193634a6475f0846c7174bfbe4c6e21c18fe3527ba83a94` |
+| Delivery fix source | `3d4a826fe89dc0346159335902ca35194248c7da` |
+| Installed OCI package tag/digest | `v0.2.1` / `sha256:f8429fc689c733cccd5d267eb03a69b97a913742ddc1be499ffb36ca8f80f759` |
+| Installed manager HelmRelease | `0.2.1+e22e0ec76276`, Ready, both deployments rolled out |
+| Tests | 116 unit/contract tests (78 core, 37 GPU provider, 1 storage); 22 catalog entries and both profiles validated; Helm lint and cozypkg validation passed with the expected privileged component warning |
+| CI | Validate workflow passed on PR #80 and main |
+| Image | Linux amd64 started with network disabled and a read-only filesystem; pinned kubectl v1.36.5; disposable Pod pulled the exact digest on cp03 and was removed |
+| OIDC | Real Keycloak login as `miguel`, identity HTTP 200; 22 cards returned HTTP 200 (16.492 s); unauthorized spoofed forwarded headers redirected HTTP 302 |
+| Configuration | Hubble live comparison returned HTTP 200, `in-sync`, with no differences |
+| Plan/audit | KEDA enable preview returned HTTP 200, outcome `blocked` for direct activation; authenticated actor and time confirmed in manager stdout and VictoriaLogs |
+| Emergency access | Separate Tailscale port-forward returned identity HTTP 200 after reconnecting to the new deployment |
+| Cluster before/after | 11/11 nodes Ready, 159/159 HelmReleases Ready, 36/36 PVCs Bound; zero NVIDIA GPU allocatable |
+
+Both package tags are immutable. The first v0.2.0 rollout exposed a race in
+Flux values reconciliation, missing root ingress egress, and an OIDC cookie
+response exceeding the default NGINX buffer. The manager's Kubernetes reads
+also required an explicit projected-token kubeconfig (no secret contents).
+PR #80 and the scoped Dell delivery policy correct these issues. The final
+artifact uses the same tested runtime image and chart 0.2.1, published under
+its own tag rather than overwriting v0.2.0.
+
+At 2026-12-22T14:20:16.220044Z, the real preview produced the following
+sanitized administrative record. VictoriaLogs returned the same event with
+namespace `cozy-modules-system`, container `manager`, and ingest time
+2026-12-22T14:20:16.220414Z.
+
+```json
+{"action":"plan","authMode":"trusted-proxy","module":"keda","operation":"enable","outcome":"blocked","principal":"miguel","resourceVersion":null,"timestamp":"2026-12-22T14:20:16.220044Z"}
+```
+
+The optional file-backed audit claim was intentionally left unconfigured due
+to the existing replicated storage constraint. The UI's audit dialog
+accurately reports no file-backed records; the cluster log query proves
+collection. Use the native logging service for retention and audit searches.
+
+## Remaining environment acceptance
+
+- Native tenant flags and Hubble configuration can be planned against the
+  live state. Recipes represent the other platform components and provider
+  prerequisites declaratively, but the independent native installation paths
+  and manual parameters still need target environment acceptance before
+  claiming a repeatable four-rack deployment. Existing independent native
+  KEDA, Velero, and Keycloak installations are explicitly distinguished from
+  desired platform bundle membership.
+- No paid GPU rentals were created for this release. The durable provider
+  ledger, aggregated $20 per-provider budget and reaper schedule were tested
+  with simulated provider responses. The scheduler is disabled until a
+  persistent journal and authorized provider credentials are configured.
+  Physical GPU passthrough, GPU Operator/HAMi on actual Cozystack GPU nodes,
+  and BootBox PXE need hardware tests.
+- A new deployment needs registry trust, network policy, environment-specific
+  parameters and existing Secret references. The root tenant Cilium egress
+  policy is included in the Dell delivery profile directory. No secrets are
+  committed.
+- Replicated storage capacity and two pre-existing Released test PVs remain
+  follow-up items. No new application workloads or storage volumes were
+  created during this release.
