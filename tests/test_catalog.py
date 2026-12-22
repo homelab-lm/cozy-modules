@@ -103,9 +103,8 @@ class CatalogTests(unittest.TestCase):
                     "activation": {"kind": "platform-package"}, "dependencies": [dependency],
                     "description": "test", "source": {}, "verification": "test"
                 }))
-            modules = validate_catalog(root)
             with self.assertRaisesRegex(CatalogError, "Dependency cycle"):
-                dependency_order(modules, ["first"])
+                validate_catalog(root)
 
     def test_live_status_rejects_secret_probes(self) -> None:
         module = Module(
@@ -202,7 +201,74 @@ class CatalogTests(unittest.TestCase):
         with patch("cozy_modules.catalog.subprocess.run", return_value=tenant) as run:
             result = kubectl_status({module.id: module})
         self.assertEqual(result["modules"][module.id]["state"], "disabled")
+        self.assertIsNone(result["modules"][module.id]["healthy"])
         self.assertEqual(run.call_count, 1)
+
+    def test_tenant_read_failure_never_reports_enabled(self) -> None:
+        module = Module(
+            data={
+                "id": "etcd", "category": "test", "scope": "tenant",
+                "activation": {"kind": "tenant-flag", "field": "etcd"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+            },
+            path=Path("module.json"),
+        )
+        failed = SimpleNamespace(returncode=1, stderr="Error from server (Forbidden)")
+        with patch("cozy_modules.catalog.subprocess.run", return_value=failed) as run:
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "error")
+        self.assertIsNone(result["modules"][module.id]["healthy"])
+        self.assertEqual(run.call_count, 1)
+
+    def test_resource_existence_and_readiness_are_distinct(self) -> None:
+        module = Module(
+            data={
+                "id": "package", "category": "test", "scope": "platform",
+                "activation": {"kind": "platform-package"}, "dependencies": [],
+                "description": "test", "source": {}, "verification": "test",
+                "statusProbe": {"kind": "package", "name": "cozystack.example"},
+            },
+            path=Path("module.json"),
+        )
+        present = SimpleNamespace(returncode=0, stdout=json.dumps({"status": {"conditions": []}}))
+        with patch("cozy_modules.catalog.subprocess.run", return_value=present):
+            result = kubectl_status({module.id: module})
+        self.assertEqual(result["modules"][module.id]["state"], "present")
+        self.assertIsNone(result["modules"][module.id]["healthy"])
+
+    def test_snapshot_plan_reports_noop_drift_unknown_and_error(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        profile = load_profile(ROOT / "laboratory.json")
+        snapshot = {
+            "modules": {
+                "root-service": {"state": "enabled", "healthy": True},
+                "backup-service": {"state": "disabled", "healthy": None},
+            }
+        }
+        plan = profile_plan(modules, profile, "enable", snapshot)
+        targets = {item["id"]: item for item in plan["targets"]}
+        self.assertEqual(plan["mode"], "snapshot-observation")
+        self.assertEqual(targets["root-service"]["decision"], "no-op")
+        self.assertEqual(targets["backup-service"]["decision"], "actionable")
+        self.assertEqual(targets["backup-service"]["observation"], "drift")
+        unknown = profile_plan(modules, profile, "enable", {"modules": {"root-service": {"state": "unknown"}}})
+        self.assertEqual(next(item for item in unknown["targets"] if item["id"] == "root-service")["decision"], "blocked")
+        failed = profile_plan(modules, profile, "enable", {"modules": {"root-service": {"state": "error"}}})
+        self.assertEqual(next(item for item in failed["targets"] if item["id"] == "root-service")["observation"], "error")
+
+    def test_offline_plan_is_explicitly_not_live(self) -> None:
+        modules = validate_catalog(ROOT / "catalog")
+        plan = profile_plan(modules, load_profile(ROOT / "laboratory.json"), "enable")
+        self.assertFalse(plan["live"])
+        self.assertEqual(plan["mode"], "offline-proposal")
+        self.assertIn("not live state", plan["note"])
+
+    def test_repository_catalog_reconciles_all_module_evidence(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        modules = validate_catalog(root)
+        self.assertEqual(len(modules), 22)
+        evidence = json.loads((root / "verification.json").read_text())["modules"]
+        self.assertEqual(set(modules), set(evidence))
 
 
 if __name__ == "__main__":

@@ -21,6 +21,10 @@ def parser() -> argparse.ArgumentParser:
     plan.add_argument("--catalog", type=Path, default=argparse.SUPPRESS, help="Catalog root")
     plan.add_argument("--profile", type=Path, required=True)
     plan.add_argument("--operation", choices=("enable", "disable"), required=True)
+    source = plan.add_mutually_exclusive_group()
+    source.add_argument("--snapshot", type=Path, help="Compare against a recorded status snapshot")
+    source.add_argument("--live", action="store_true", help="Read declared non-secret Kubernetes probes")
+    plan.add_argument("--kubeconfig", type=Path, help="Optional kubeconfig for --live")
     status = subcommands.add_parser("status", help="Render status from a safe JSON snapshot")
     status.add_argument("--catalog", type=Path, default=argparse.SUPPRESS, help="Catalog root")
     source = status.add_mutually_exclusive_group(required=True)
@@ -37,14 +41,27 @@ def main() -> int:
         if arguments.command == "validate":
             output = {"valid": True, "modules": sorted(modules)}
         elif arguments.command == "plan":
-            output = profile_plan(modules, load_profile(arguments.profile), arguments.operation)
+            observed = (
+                read_status_snapshot(arguments.snapshot)
+                if arguments.snapshot
+                else kubectl_status(modules, arguments.kubeconfig)
+                if arguments.live
+                else None
+            )
+            output = profile_plan(
+                modules,
+                load_profile(arguments.profile),
+                arguments.operation,
+                observed,
+                live=arguments.live,
+            )
         else:
             snapshot = (
                 read_status_snapshot(arguments.snapshot)
                 if arguments.snapshot
                 else kubectl_status(modules, arguments.kubeconfig)
             )
-            output = {"modules": status_report(modules, snapshot)}
+            output = {"live": bool(arguments.live), "modules": status_report(modules, snapshot)}
     except CatalogError as error:
         print(str(error), file=sys.stderr)
         return 2
