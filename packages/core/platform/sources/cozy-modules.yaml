@@ -16,4 +16,7 @@ spec:
           install:
             namespace: cozy-modules-system
             releaseName: manager
+            # The chart owns cluster-scoped read RBAC and narrow root/platform
+            # mutation permissions. Cozystack requires explicit confirmation
+            # when installing this trusted administrative component.
             privileged: true

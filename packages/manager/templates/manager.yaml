@@ -1,0 +1,152 @@
+{{- if not (regexMatch "^.+@sha256:[a-f0-9]{64}$" .Values.manager.image) }}
+{{- fail "manager.image must be an immutable digest reference" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cozy-modules-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cozy-modules-manager
+  template:
+    metadata:
+      labels:
+        app: cozy-modules-manager
+        app.kubernetes.io/name: cozy-modules-manager
+    spec:
+      serviceAccountName: cozy-modules-manager
+      {{- with .Values.manager.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: {{ .Values.manager.image | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: COZY_MODULES_AUTH_MODE
+              value: trusted-proxy
+            - name: COZY_MODULES_ADMIN_GROUP
+              value: {{ .Values.manager.adminGroup | quote }}
+            - name: COZY_MODULES_AUDIT_PATH
+              value: /var/lib/cozy-modules/audit.jsonl
+            - name: COZY_MODULES_PROFILE
+              value: /app/profiles/laboratory.json
+            - name: COZY_MODULES_BIND
+              value: 127.0.0.1
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 8080
+              name: backend
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: backend
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: backend
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: audit
+              mountPath: /var/lib/cozy-modules
+            - name: cache
+              mountPath: /tmp
+        {{- if .Values.auth.proxy.enabled }}
+        - name: oauth2-proxy
+          image: {{ .Values.auth.proxy.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --provider=oidc
+            - --client-id={{ .Values.auth.proxy.clientId }}
+            - --oidc-issuer-url={{ .Values.auth.proxy.issuerURL }}
+            - --skip-oidc-discovery=true
+            - --login-url={{ .Values.auth.proxy.issuerURL }}/protocol/openid-connect/auth
+            - --redeem-url={{ .Values.auth.proxy.internalIssuerURL }}/protocol/openid-connect/token
+            - --profile-url={{ .Values.auth.proxy.internalIssuerURL }}/protocol/openid-connect/userinfo
+            - --oidc-jwks-url={{ .Values.auth.proxy.internalIssuerURL }}/protocol/openid-connect/certs
+            - --oidc-groups-claim=groups
+            - --allowed-group={{ $.Values.manager.adminGroup }}
+            - --upstream=http://127.0.0.1:8080/
+            - --http-address=0.0.0.0:4180
+            - --redirect-url={{ .Values.auth.proxy.redirectURL | default (printf "https://%s/oauth2/callback" .Values.ingress.host) }}
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --pass-user-headers=true
+            - --set-xauthrequest=true
+            - --skip-auth-strip-headers=false
+            - --reverse-proxy=true
+            - --skip-provider-button=true
+            - --email-domain=*
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.proxy.clientSecretName }}
+                  key: {{ .Values.auth.proxy.clientSecretKey }}
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.proxy.cookieSecretName }}
+                  key: {{ .Values.auth.proxy.cookieSecretKey }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+        {{- end }}
+      volumes:
+        - name: audit
+          {{- if .Values.manager.audit.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.manager.audit.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cozy-modules-manager
+spec:
+  selector:
+    app: cozy-modules-manager
+  ports:
+    - name: http
+      port: 8080
+      targetPort: {{ if .Values.auth.proxy.enabled }}http{{ else }}backend{{ end }}

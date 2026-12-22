@@ -7,5 +7,7 @@ with the official Cozystack package repository. A future package in this
 directory must install a real integration component and include its paired
 ApplicationDefinition registration when it is a user-installable application.
 
-The module catalog and its planning CLI are local administration tooling. They
-do not create a placeholder PackageSource or Marketplace card.
+The `manager` component is an administrator-only integration. Its
+`PackageSource` is intentionally privileged so Cozystack requires explicit
+installation confirmation for its narrow cluster-wide RBAC. It is not a
+Marketplace card and does not register an ApplicationDefinition.

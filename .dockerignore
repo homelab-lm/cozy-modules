@@ -1,0 +1,10 @@
+.git
+.github
+docs
+tests
+scripts
+EXECUTION-PLAN.md
+README.md
+*.md
+__pycache__
+*.py[cod]
