@@ -21,6 +21,7 @@ class PreflightTests(TestCase):
         self.delivery["manager"]["namespace"] = "cozy-modules-system"
         self.delivery["manager"]["image"] = "registry.example.test/cozy-modules@sha256:" + "a" * 64
         self.delivery["ingress"]["host"] = "modules.example.test"
+        self.delivery["ingress"]["tlsSecretName"] = "modules-tls"
         self.delivery["auth"]["proxy"]["issuerURL"] = "https://keycloak.example.test/realms/cozy"
         self.delivery["auth"]["proxy"]["internalIssuerURL"] = "https://keycloak.internal.test/realms/cozy"
         self.delivery["package"] = {
@@ -53,7 +54,7 @@ class PreflightTests(TestCase):
         self.assertEqual(result["selectedModules"], ["ingress"])
         self.assertEqual(
             [item["name"] for item in result["secretReferences"]],
-            ["cozy-modules-admin", "cozy-modules-oauth2-proxy", "cozy-modules-oidc-client", "cozy-modules-registry-pull", "cozy-modules-ghcr"],
+            ["cozy-modules-admin", "cozy-modules-oauth2-proxy", "cozy-modules-oidc-client", "cozy-modules-registry-pull", "modules-tls", "cozy-modules-ghcr"],
         )
 
     def test_missing_secret_reports_namespace_and_name_without_reading_values(self) -> None:
@@ -120,6 +121,18 @@ class PreflightTests(TestCase):
             with self.assertRaisesRegex(PreflightError, "delivery.manager.image") as error:
                 preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
         self.assertIn("delivery.auth.proxy.issuerURL", str(error.exception))
+
+    def test_login_ca_requirement_fails_before_secret_queries(self) -> None:
+        profile = deepcopy(self.profile)
+        profile["modules"] = {"ingress": {"desired": "enabled"}}
+        profile["configuration"] = {"ingress": profile["configuration"]["ingress"]}
+        delivery = deepcopy(self.delivery)
+        delivery["ingress"]["tlsSecretName"] = ""
+        with patch("cozy_modules.preflight.secret_exists") as exists:
+            with __import__("tempfile").TemporaryDirectory() as temporary:
+                with self.assertRaisesRegex(PreflightError, "caSecret or delivery.ingress.tlsSecretName"):
+                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
+        exists.assert_not_called()
 
     def test_image_pull_secret_requires_type_and_data_key(self) -> None:
         profile = deepcopy(self.profile)

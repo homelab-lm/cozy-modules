@@ -6,6 +6,7 @@ import base64
 import json
 import ssl
 import subprocess
+import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlencode, urljoin
 from urllib.request import HTTPSHandler, HTTPCookieProcessor, Request, build_opener
+from urllib.error import HTTPError, URLError
 
 
 class LoginError(RuntimeError):
@@ -21,6 +23,8 @@ class LoginError(RuntimeError):
 
 KUBECTL_TIMEOUT_SECONDS = 10
 HTTP_TIMEOUT_SECONDS = 30
+LOGIN_READY_TIMEOUT_SECONDS = 120
+LOGIN_RETRY_DELAY_SECONDS = 5
 
 
 class _LoginFormParser(HTMLParser):
@@ -66,36 +70,63 @@ def verify_login(profile: Mapping[str, Any], kubeconfig: Path) -> dict[str, Any]
     password = _secret_text(kubeconfig, namespace, password_secret, password_key)
     ca_namespace, ca_name, ca_key = _ca_secret(profile, verification, manager, ingress)
     ca_certificate = _secret_text(kubeconfig, ca_namespace, ca_name, ca_key)
+    issuer = _mapping(auth.get("proxy"), "profile.delivery.auth.proxy")
+    issuer_url = _required_string(issuer, "issuerURL", "profile.delivery.auth.proxy")
+    return _verify_with_retry(host, issuer_url, username, password, ca_certificate)
+
+
+def _verify_with_retry(host: str, issuer_url: str, username: str, password: str, ca_certificate: str) -> dict[str, Any]:
+    deadline = time.monotonic() + LOGIN_READY_TIMEOUT_SECONDS
+    while True:
+        try:
+            return _verify_once(host, issuer_url, username, password, ca_certificate)
+        except _TransientLoginError as error:
+            if time.monotonic() >= deadline:
+                raise LoginError("OIDC login endpoint did not become ready before the timeout") from error
+            time.sleep(LOGIN_RETRY_DELAY_SECONDS)
+
+
+def _verify_once(host: str, issuer_url: str, username: str, password: str, ca_certificate: str) -> dict[str, Any]:
+    """Run one authenticated browser-equivalent exchange using only in-memory data."""
 
     base_url = f"https://{host}"
     identity_url = f"{base_url}/api/identity"
     opener = _opener(ca_certificate)
-    login_page = opener.open(Request(identity_url, method="GET"), timeout=HTTP_TIMEOUT_SECONDS)
     try:
-        login_url = login_page.geturl()
-        form = _login_form(login_page.read().decode("utf-8", errors="replace"))
-    finally:
-        login_page.close()
+        login_page = opener.open(Request(identity_url, method="GET"), timeout=HTTP_TIMEOUT_SECONDS)
+        try:
+            login_url = login_page.geturl()
+            form = _login_form(login_page.read().decode("utf-8", errors="replace"))
+        finally:
+            login_page.close()
+    except (HTTPError, URLError, TimeoutError, OSError) as error:
+        raise _TransientLoginError from error
+    _same_https_origin(login_url, issuer_url, "Keycloak login page")
     fields = form["fields"]
     fields["username"] = username
     fields["password"] = password
     action = urljoin(login_url, form["action"])
-    response = opener.open(
-        Request(action, data=urlencode(fields).encode(), method="POST"),
-        timeout=HTTP_TIMEOUT_SECONDS,
-    )
-    response.close()
-    identity_response = opener.open(Request(identity_url, method="GET"), timeout=HTTP_TIMEOUT_SECONDS)
     try:
-        status = identity_response.getcode()
-        identity = json.loads(identity_response.read())
-    finally:
-        identity_response.close()
+        _same_https_origin(action, issuer_url, "Keycloak login form")
+        response = opener.open(
+            Request(action, data=urlencode(fields).encode(), method="POST"),
+            timeout=HTTP_TIMEOUT_SECONDS,
+        )
+        response.close()
+        identity_response = opener.open(Request(identity_url, method="GET"), timeout=HTTP_TIMEOUT_SECONDS)
+        try:
+            status = identity_response.getcode()
+            identity = json.loads(identity_response.read())
+        finally:
+            identity_response.close()
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+        raise _TransientLoginError from error
     if status != 200 or not isinstance(identity, dict):
         raise LoginError("manager identity endpoint did not return HTTP 200")
     if identity.get("principal") != username or identity.get("authMode") != "trusted-proxy":
         raise LoginError("manager identity does not confirm the bootstrap trusted-proxy principal")
     return {
+        "success": True,
         "verifiedAt": datetime.now(timezone.utc).isoformat(),
         "identityURL": identity_url,
         "loginHost": _host(login_url),
@@ -103,6 +134,10 @@ def verify_login(profile: Mapping[str, Any], kubeconfig: Path) -> dict[str, Any]
         "authMode": "trusted-proxy",
         "status": status,
     }
+
+
+class _TransientLoginError(LoginError):
+    """A readiness condition that may resolve while the manager is starting."""
 
 
 def _mapping(value: Any, location: str) -> Mapping[str, Any]:
@@ -178,3 +213,12 @@ def _host(url: str) -> str:
     from urllib.parse import urlsplit
 
     return urlsplit(url).hostname or ""
+
+
+def _same_https_origin(value: str, issuer_url: str, label: str) -> None:
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(value)
+    issuer = urlsplit(issuer_url)
+    if parsed.scheme != "https" or parsed.hostname != issuer.hostname or parsed.port != issuer.port:
+        raise LoginError(f"{label} does not match the configured HTTPS issuer origin")

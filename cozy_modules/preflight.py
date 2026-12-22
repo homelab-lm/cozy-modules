@@ -58,6 +58,7 @@ def preflight(
         if isinstance(settings, dict) and settings.get("desired") == "enabled"
     )
     errors: list[str] = _manager_delivery_errors(delivery)
+    errors.extend(_verification_errors(profile, delivery))
     errors.extend(_dependency_errors(modules, profile, selected))
     for module_id in selected:
         if module_id not in modules or module_id not in recipes:
@@ -206,6 +207,7 @@ def _secret_references(
                 references.extend(_recipe_secret_references(recipe, config))
     references.extend(_manager_secret_references(delivery, manager_namespace))
     references.extend(_package_secret_references(delivery))
+    references.extend(_verification_secret_references(profile, delivery))
     unique = {(item["namespace"], item["name"], item.get("key", ""), item.get("type", "")): item for item in references}
     return [unique[key] for key in sorted(unique)]
 
@@ -285,7 +287,7 @@ def _manager_secret_references(delivery: Mapping[str, Any], namespace: str) -> l
     if isinstance(ingress, Mapping):
         name = ingress.get("tlsSecretName")
         if isinstance(name, str) and name:
-            result.append({"namespace": namespace, "name": name})
+            result.append({"namespace": namespace, "name": name, "key": "tls.crt"})
     return result
 
 
@@ -302,6 +304,21 @@ def _package_secret_references(delivery: Mapping[str, Any]) -> list[dict[str, st
         "type": "kubernetes.io/dockerconfigjson",
         "key": ".dockerconfigjson",
     }]
+
+
+def _verification_secret_references(profile: Mapping[str, Any], delivery: Mapping[str, Any]) -> list[dict[str, str]]:
+    verification = profile.get("verification")
+    if not isinstance(verification, Mapping):
+        return []
+    ca_secret = verification.get("caSecret")
+    if not isinstance(ca_secret, Mapping):
+        return []
+    namespace = ca_secret.get("namespace")
+    name = ca_secret.get("name")
+    key = ca_secret.get("key")
+    if all(isinstance(value, str) and value for value in (namespace, name, key)):
+        return [{"namespace": namespace, "name": name, "key": key}]
+    return []
 
 
 def _missing_secret_keys(references: Iterable[Mapping[str, str]], kubeconfig: Path | None) -> list[str]:
@@ -393,6 +410,26 @@ def _manager_delivery_errors(delivery: Mapping[str, Any]) -> list[str]:
         admin_group = manager.get("adminGroup", "cozystack-cluster-admin")
         if isinstance(groups, list) and isinstance(admin_group, str) and admin_group not in groups:
             errors.append("delivery.auth.bootstrapUser.groups must include manager.adminGroup")
+    return errors
+
+
+def _verification_errors(profile: Mapping[str, Any], delivery: Mapping[str, Any]) -> list[str]:
+    verification = profile.get("verification", {})
+    if not isinstance(verification, Mapping):
+        return ["profile.verification must be an object"]
+    ca_secret = verification.get("caSecret")
+    if ca_secret is None:
+        ingress = delivery.get("ingress")
+        if isinstance(ingress, Mapping) and isinstance(ingress.get("tlsSecretName"), str) and ingress["tlsSecretName"]:
+            return []
+        return ["profile.verification.caSecret or delivery.ingress.tlsSecretName is required for login verification"]
+    if not isinstance(ca_secret, Mapping):
+        return ["profile.verification.caSecret must be an object"]
+    errors = []
+    for key in ("namespace", "name", "key"):
+        value = ca_secret.get(key)
+        if not isinstance(value, str) or not value or value.startswith("<required:"):
+            errors.append(f"profile.verification.caSecret.{key} must be non-empty")
     return errors
 
 

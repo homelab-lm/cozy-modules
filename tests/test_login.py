@@ -51,12 +51,15 @@ def _profile() -> dict:
     return {
         "delivery": {
             "manager": {"namespace": "cozy-modules-system"},
-            "auth": {"bootstrapUser": {
-                "enabled": True,
-                "username": "bootstrap-admin",
-                "passwordSecretName": "bootstrap-password",
-                "passwordSecretKey": "password",
-            }},
+            "auth": {
+                "proxy": {"issuerURL": "https://keycloak.example.test/realms/cozy"},
+                "bootstrapUser": {
+                    "enabled": True,
+                    "username": "bootstrap-admin",
+                    "passwordSecretName": "bootstrap-password",
+                    "passwordSecretKey": "password",
+                },
+            },
             "ingress": {"host": "modules.example.test", "tlsSecretName": "modules-tls"},
         },
         "verification": {"caSecret": {"namespace": "cozy-modules-system", "name": "modules-ca", "key": "ca.crt"}},
@@ -76,6 +79,7 @@ class LoginTests(TestCase):
         ):
             evidence = verify_login(_profile(), Path("/tmp/kubeconfig"))
         self.assertEqual(evidence["principal"], "bootstrap-admin")
+        self.assertTrue(evidence["success"])
         self.assertEqual(evidence["authMode"], "trusted-proxy")
         self.assertEqual(evidence["status"], 200)
         self.assertEqual(len(opener.requests), 3)
@@ -87,6 +91,17 @@ class LoginTests(TestCase):
         ):
             with self.assertRaisesRegex(LoginError, "does not confirm"):
                 verify_login(_profile(), Path("/tmp/kubeconfig"))
+
+    def test_wrong_login_host_is_rejected_before_password_post(self) -> None:
+        opener = _Opener()
+        profile = _profile()
+        profile["delivery"]["auth"]["proxy"]["issuerURL"] = "https://another.example.test/realms/cozy"
+        with patch("cozy_modules.login._secret_text", side_effect=["only-in-memory-password", "public CA only"]), patch(
+            "cozy_modules.login._opener", return_value=opener
+        ):
+            with self.assertRaisesRegex(LoginError, "does not match"):
+                verify_login(profile, Path("/tmp/kubeconfig"))
+        self.assertEqual(len(opener.requests), 1)
 
 
 if __name__ == "__main__":
