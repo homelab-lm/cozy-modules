@@ -155,7 +155,13 @@ def apply_profile(
                 skipped.append(_skipped(module_id, operation))
                 continue
             try:
-                result = _apply_operation(kubernetes, modules[module_id], operation, execute)
+                created_target = any(
+                    item.get("kind") == "tenant-create-if-requested"
+                    and item.get("state") in {"created", "dry-run"}
+                    and item.get("target") == operation.get("target")
+                    for item in module_applied
+                )
+                result = _apply_operation(kubernetes, modules[module_id], operation, execute, created_target=created_target)
             except (ApplyError, RuntimeError) as error:
                 errors.append({"module": module_id, "kind": operation.get("kind"), "error": str(error)})
                 return _result(profile, execute, applied, skipped, errors, modules)
@@ -176,7 +182,7 @@ def apply_profile(
 
 
 def _apply_operation(
-    client: KubernetesClient, module: Module, operation: Mapping[str, Any], execute: bool
+    client: KubernetesClient, module: Module, operation: Mapping[str, Any], execute: bool, *, created_target: bool = False
 ) -> dict[str, Any]:
     target = operation.get("target")
     if operation.get("kind") == "tenant-create-if-requested":
@@ -189,7 +195,7 @@ def _apply_operation(
         current = client.read(target)
     except ReadError as error:
         raise ApplyError(str(error)) from error
-    if current is None and operation.get("requireExisting"):
+    if current is None and operation.get("requireExisting") and not created_target:
         raise ApplyError("Profile requires an existing target Tenant unless childTenant.create is true.")
     if current is None and not execute:
         return {

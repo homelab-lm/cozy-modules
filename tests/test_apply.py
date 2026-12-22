@@ -222,6 +222,21 @@ class ApplyTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertIn("requires an existing target Tenant", result["errors"][0]["error"])
 
+    def test_child_tenant_patch_is_deferred_after_server_dry_run_create(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["monitoring"]["desired"] = "enabled"
+        profile["modules"]["opentelemetry"]["desired"] = "enabled"
+        profile["configuration"]["opentelemetry"]["childTenant"] = {
+            "namespace": "tenant-root", "name": "traces", "create": True,
+        }
+        client = Client(self.resources)
+        with patch.object(client, "create", return_value={"metadata": {"resourceVersion": "0"}}):
+            result = apply_profile(ROOT, profile, client=client)
+        self.assertTrue(result["success"])
+        self.assertEqual(result["applied"][-1]["state"], "deferred")
+
     def test_resource_version_conflict_fails_without_retry(self):
         client = KubectlClient(execute=True)
         target = {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}
