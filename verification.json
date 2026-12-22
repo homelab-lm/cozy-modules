@@ -21,7 +21,7 @@
     "runpod": {"result": "GPU functional", "summary": "An RTX 4090 ran a PyTorch CUDA forward pass through a provider HTTPS endpoint. Rental was terminated."},
     "seaweedfs": {"result": "Functional", "summary": "An isolated S3 bucket passed put, list, get and delete; endpoint TLS was verified with the development CA."},
     "ubuntu": {"result": "Hardware pending", "summary": "Requires an Ubuntu GPU host with matching drivers and container runtime."},
-    "vast-ai": {"result": "GPU functional", "summary": "An RTX 3090 ran a real PyTorch CUDA forward pass using the args entrypoint and assigned HTTP port. The test rental was terminated."},
+    "vast-ai": {"result": "GPU endpoint and consumer functional", "summary": "A disposable RTX 3090 Docker endpoint ran real CUDA Linear inference. Direct OpenAI-compatible requests and a local LiteLLM 1.89.0 proxy returned the same value. The rental was terminated; production TLS and full LLM serving remain separate."},
     "velero": {"result": "Restore verified", "summary": "CSI backup restored data into a new LINSTOR volume and the payload checksum matched. Both backup locations reported Available with CA trust configured."}
   }
 }
