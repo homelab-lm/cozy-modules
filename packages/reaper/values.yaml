@@ -1,7 +1,7 @@
 enabled: false
 image:
   repository: ghcr.io/homelab-lm/cozy-gpu-controller
-  tag: "0.2.0"
+  digest: ""
 schedule: "*/5 * * * *"
 database:
   existingClaim: ""
@@ -11,4 +11,6 @@ secrets:
   runpodCredential: ""
 controller:
   campaign: ""
+  provider: ""
   mode: dry-run
+imagePullSecrets: []

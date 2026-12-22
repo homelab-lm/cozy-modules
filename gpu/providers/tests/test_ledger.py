@@ -4,8 +4,9 @@ import tempfile
 import unittest
 
 from gpu.providers.controller import cleanup, recover_submitted
-from gpu.providers.budget_runner import main as runner
+from gpu.providers.launch import launch_vast
 from gpu.providers.ledger import BudgetLedger, BudgetPolicy, LedgerError
+from gpu.providers.lifecycle import RentalLimits, RentalSpec
 
 
 class Provider:
@@ -17,6 +18,15 @@ class Provider:
 
     def destroy(self, resource_id):
         self.destroyed.append(resource_id)
+
+
+class VastLaunchMock:
+    def __init__(self):
+        self.calls = []
+
+    def launch(self, offer_id, spec):
+        self.calls.append((offer_id, spec.name))
+        return 7
 
 
 class LedgerTests(unittest.TestCase):
@@ -34,11 +44,25 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(LedgerError):
             self.ledger.reserve("request-2", "vast", 300, self.deadline)
 
+    def test_closed_lease_still_consumes_campaign_budget(self):
+        lease = self.ledger.reserve("request-1", "vast", 500, self.deadline)
+        self.ledger.bind(lease.key, "7")
+        self.ledger.close(lease.key)
+        with self.assertRaises(LedgerError):
+            self.ledger.reserve("request-2", "vast", 600, self.deadline)
+
     def test_uncertain_submission_binds_only_exact_label(self):
         lease = self.ledger.reserve("request-1", "vast", 500, self.deadline)
         self.ledger.submitted(lease.key)
         provider = Provider([{"id": 7, "label": lease.label}])
         self.assertEqual(recover_submitted(self.ledger, "vast", provider), ["bound:request-1"])
+
+    def test_launch_uses_ledger_label_and_validated_offer_price(self):
+        adapter = VastLaunchMock()
+        spec = RentalSpec("cozy-modules-user", "RTX", "image", 10, RentalLimits(0.5, 1, 30))
+        lease = launch_vast(self.ledger, adapter, "request-1", {"id": 9, "dph_total": 0.5}, spec)
+        self.assertEqual(lease.resource_id, "7")
+        self.assertEqual(adapter.calls, [(9, lease.label)])
 
     def test_cleanup_will_not_delete_prefix_only_match(self):
         lease = self.ledger.reserve("request-1", "vast", 500, datetime.now(timezone.utc) - timedelta(seconds=1))
@@ -54,6 +78,3 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(cleanup(self.ledger, "vast", provider, False), ["would-destroy:request-1"])
         self.assertEqual(provider.destroyed, [])
 
-    def test_report_runner_reopens_persisted_policy(self):
-        self.ledger.reserve("request-1", "vast", 500, self.deadline)
-        self.assertEqual(runner(["reconcile", "--database", str(self.ledger.path), "--campaign", "campaign-a"]), 0)

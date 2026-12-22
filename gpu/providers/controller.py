@@ -44,9 +44,14 @@ def cleanup(ledger: BudgetLedger, provider: str, inventory: Inventory, execute: 
             ledger.error(lease.key, "cleanup ownership mismatch")
             actions.append(f"error:{lease.key}")
         elif execute:
-            inventory.destroy(str(matches[0]["id"]))
-            ledger.close(lease.key)
-            actions.append(f"destroyed:{lease.key}")
+            try:
+                inventory.destroy(str(matches[0]["id"]))
+            except Exception as error:
+                ledger.cleanup_pending(lease.key, str(error)[:240])
+                actions.append(f"retry:{lease.key}")
+            else:
+                ledger.close(lease.key)
+                actions.append(f"destroyed:{lease.key}")
         else:
             actions.append(f"would-destroy:{lease.key}")
     return actions

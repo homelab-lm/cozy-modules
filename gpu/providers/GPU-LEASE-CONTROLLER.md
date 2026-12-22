@@ -9,7 +9,9 @@ lost response it lists resources and binds only a single exact ownership label.
 It never retries a paid create automatically. A collision of exact labels is an
 error requiring operator review.
 
-The controller never starts a rental. The scheduled runner only recovers known
+The controller never starts a rental. The scheduled runner recovers known
 submissions and cleans overdue exact ID-plus-label leases. Its default mode is
-dry-run. `packages/reaper` is disabled until an operator supplies a persistent
-PVC, an immutable controller image and Secret references for provider tokens.
+dry-run. Execute mode uses the provider token injected from a Secret and retains
+`cleanup-pending` when a destroy request fails. `packages/reaper` remains
+disabled until an operator supplies a persistent PVC, an immutable controller
+image and Secret references for provider tokens.

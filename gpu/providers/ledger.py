@@ -16,6 +16,7 @@ class LedgerError(RuntimeError):
 
 
 OPEN = ("reserved", "submitted", "active", "cleanup-pending")
+CHARGED = ("submitted", "active", "cleanup-pending", "closed", "error")
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,9 @@ class BudgetLedger:
     def error(self, key: str, detail: str) -> Lease:
         return self._transition(key, set(OPEN), "error", detail)
 
+    def cleanup_pending(self, key: str, detail: str) -> Lease:
+        return self._transition(key, {"reserved", "submitted", "active", "cleanup-pending"}, "cleanup-pending", detail)
+
     def leases(self, states: tuple[str, ...]) -> list[Lease]:
         with self._connection() as db:
             rows = db.execute("SELECT * FROM leases WHERE campaign = ? AND state IN ({}) ORDER BY deadline".format(",".join("?" for _ in states)), (self.campaign, *states)).fetchall()
@@ -122,8 +126,9 @@ class BudgetLedger:
             return self._require(db, key)
 
     def _total(self, db: sqlite3.Connection, provider: str | None = None) -> int:
-        query = "SELECT COALESCE(SUM(cents), 0) FROM leases WHERE campaign = ? AND state IN ({})".format(",".join("?" for _ in OPEN))
-        params: tuple[object, ...] = (self.campaign, *OPEN)
+        states = (*OPEN, *CHARGED)
+        query = "SELECT COALESCE(SUM(cents), 0) FROM leases WHERE campaign = ? AND state IN ({})".format(",".join("?" for _ in states))
+        params: tuple[object, ...] = (self.campaign, *states)
         if provider:
             query += " AND provider = ?"
             params += (provider,)
@@ -158,7 +163,7 @@ class BudgetLedger:
     def _label(self, key: str) -> str:
         campaign = "".join(c for c in self.campaign.lower() if c.isalnum() or c == "-")[:20]
         safe_key = "".join(c for c in key.lower() if c.isalnum())[:16]
-        return f"cozyctl-{campaign}-{safe_key}-{secrets.token_hex(6)}"
+        return f"cozy-modules-ctl-{campaign}-{safe_key}-{secrets.token_hex(6)}"
 
     @staticmethod
     def _row(row: sqlite3.Row) -> Lease:

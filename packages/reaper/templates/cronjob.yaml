@@ -1,6 +1,6 @@
 {{- if .Values.enabled }}
-{{- if or (not .Values.database.existingClaim) (not .Values.controller.campaign) }}
-{{- fail "database.existingClaim and controller.campaign are required when enabled" }}
+{{- if or (not .Values.database.existingClaim) (not .Values.controller.campaign) (not .Values.controller.provider) (not .Values.image.digest) }}
+{{- fail "database.existingClaim, controller campaign/provider and image digest are required when enabled" }}
 {{- end }}
 apiVersion: batch/v1
 kind: CronJob
@@ -13,11 +13,24 @@ spec:
     spec:
       template:
         spec:
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
           restartPolicy: Never
           containers:
           - name: reaper
-            image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
-            args: ["reconcile", "--database", {{ .Values.database.path | quote }}, "--campaign", {{ .Values.controller.campaign | quote }}, "--mode", {{ .Values.controller.mode | quote }}]
+            image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
+            args: ["reconcile", "--database", {{ .Values.database.path | quote }}, "--campaign", {{ .Values.controller.campaign | quote }}, "--provider", {{ .Values.controller.provider | quote }}, "--mode", {{ .Values.controller.mode | quote }}]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
             {{- if or .Values.secrets.vastCredential .Values.secrets.runpodCredential }}
             env:
             {{- if .Values.secrets.vastCredential }}
