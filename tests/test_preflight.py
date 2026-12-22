@@ -40,6 +40,9 @@ class PreflightTests(TestCase):
         target.write_text(__import__("json").dumps(delivery or self.delivery))
         return target
 
+    def _preflight(self, *arguments):
+        return preflight(*arguments, verify_foundation=False)
+
     def test_only_selected_modules_are_checked_for_required_markers(self) -> None:
         profile = deepcopy(self.profile)
         profile["modules"] = {"ingress": {"desired": "enabled"}}
@@ -51,7 +54,7 @@ class PreflightTests(TestCase):
                 import tempfile
 
                 with tempfile.TemporaryDirectory() as temporary:
-                    result = preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+                    result = self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
         self.assertEqual(result["selectedModules"], ["ingress"])
         self.assertEqual(
             [item["name"] for item in result["secretReferences"]],
@@ -70,7 +73,7 @@ class PreflightTests(TestCase):
 
             with tempfile.TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "missing Secret cozy-velero/cozy-backups-creds"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+                    self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
 
     def test_required_marker_fails_before_any_secret_query(self) -> None:
         profile = deepcopy(self.profile)
@@ -83,7 +86,7 @@ class PreflightTests(TestCase):
 
             with tempfile.TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "set configuration.ingress.tenant.namespace"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+                    self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
         exists.assert_not_called()
 
     def test_dependency_gap_fails_before_any_secret_query(self) -> None:
@@ -93,7 +96,7 @@ class PreflightTests(TestCase):
         with patch("cozy_modules.preflight.secret_exists") as exists:
             with __import__("tempfile").TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "selected modules omit required dependency"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+                    self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
         exists.assert_not_called()
 
     def test_embedded_delivery_profile_is_supported(self) -> None:
@@ -107,7 +110,7 @@ class PreflightTests(TestCase):
             import tempfile
 
             with tempfile.TemporaryDirectory() as temporary:
-                result = preflight(ROOT, self._write_profile(Path(temporary), profile))
+                result = self._preflight(ROOT, self._write_profile(Path(temporary), profile))
         self.assertEqual(result["deliveryProfile"], "embedded")
         self.assertEqual(result["secretReferences"][0]["namespace"], "cozy-modules-system")
 
@@ -120,7 +123,7 @@ class PreflightTests(TestCase):
         delivery["auth"]["proxy"].pop("issuerURL")
         with __import__("tempfile").TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(PreflightError, "delivery.manager.image") as error:
-                preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
+                self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
         self.assertIn("delivery.auth.proxy.issuerURL", str(error.exception))
 
     def test_login_ca_requirement_fails_before_secret_queries(self) -> None:
@@ -132,7 +135,7 @@ class PreflightTests(TestCase):
         with patch("cozy_modules.preflight.secret_exists") as exists:
             with __import__("tempfile").TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "caSecret or delivery.ingress.tlsSecretName"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
+                    self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
         exists.assert_not_called()
 
     def test_image_pull_secret_requires_type_and_data_key(self) -> None:
@@ -144,7 +147,43 @@ class PreflightTests(TestCase):
         ), patch("cozy_modules.preflight.secret_type_matches", side_effect=lambda ref, _: ref["name"] != "cozy-modules-registry-pull"):
             with __import__("tempfile").TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "wrong Secret type cozy-modules-system/cozy-modules-registry-pull"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+                    self._preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+
+    def test_foundation_requires_ready_cozystack_1_8_resources(self) -> None:
+        from cozy_modules.preflight import verify_foundation_state
+
+        resources = {
+            ("tenant", "root"): {},
+            ("package", "cozystack.cozystack-platform"): {},
+            ("package", "cozystack.networking"): {},
+            ("helmrelease", "cozystack-platform"): {"status": {"conditions": [{"type": "Ready", "status": "True"}]}},
+            ("ocirepository", "cozystack-packages"): {"spec": {"ref": {"tag": "1.8.0"}}},
+            ("crd", "ciliumnetworkpolicies.cilium.io"): {},
+            ("crd", "ciliumclusterwidenetworkpolicies.cilium.io"): {},
+            ("storageclass", "replicated"): {},
+        }
+        with patch("cozy_modules.preflight._kubectl_json", side_effect=lambda _, resource, name, namespace=None: resources[(resource, name)]):
+            result = verify_foundation_state(self.profile, Path("/tmp/kubeconfig"))
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["cozystackVersion"], "1.8.0")
+        self.assertEqual(result["monitoringStorageClass"], "replicated")
+
+    def test_foundation_rejects_wrong_package_tag(self) -> None:
+        from cozy_modules.preflight import verify_foundation_state
+
+        resources = {
+            ("tenant", "root"): {},
+            ("package", "cozystack.cozystack-platform"): {},
+            ("package", "cozystack.networking"): {},
+            ("helmrelease", "cozystack-platform"): {"status": {"conditions": [{"type": "Ready", "status": "True"}]}},
+            ("ocirepository", "cozystack-packages"): {"spec": {"ref": {"tag": "1.9.0"}}},
+            ("crd", "ciliumnetworkpolicies.cilium.io"): {},
+            ("crd", "ciliumclusterwidenetworkpolicies.cilium.io"): {},
+            ("storageclass", "replicated"): {},
+        }
+        with patch("cozy_modules.preflight._kubectl_json", side_effect=lambda _, resource, name, namespace=None: resources[(resource, name)]):
+            with self.assertRaisesRegex(PreflightError, "not tagged 1.8.0"):
+                verify_foundation_state(self.profile, Path("/tmp/kubeconfig"))
 
     def test_secret_check_uses_metadata_jsonpath_only(self) -> None:
         from cozy_modules.preflight import secret_exists

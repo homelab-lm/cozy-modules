@@ -42,6 +42,7 @@ def preflight(
     delivery_profile_path: Path | None = None,
     *,
     kubeconfig: Path | None = None,
+    verify_foundation: bool = True,
 ) -> dict[str, Any]:
     """Return a safe apply preflight report without reading Secret data."""
     try:
@@ -77,6 +78,12 @@ def preflight(
         errors.extend(f"missing Secret {reference['namespace']}/{reference['name']}" for reference in missing)
         errors.extend(_missing_secret_keys(references, kubeconfig))
         errors.extend(_secret_type_errors(references, kubeconfig))
+    foundation: dict[str, Any] | None = None
+    if not errors and verify_foundation:
+        try:
+            foundation = verify_foundation_state(profile, kubeconfig)
+        except PreflightError as error:
+            errors.append(str(error))
     if errors:
         raise PreflightError("\n".join(sorted(set(errors))))
     return {
@@ -85,6 +92,7 @@ def preflight(
         "deliveryProfile": str(delivery_profile_path) if delivery_profile_path else "embedded",
         "selectedModules": selected,
         "secretReferences": references,
+        "foundation": foundation,
     }
 
 
@@ -141,6 +149,87 @@ def secret_type_matches(reference: Mapping[str, str], kubeconfig: Path | None) -
     except subprocess.TimeoutExpired:
         return False
     return result.returncode == 0 and result.stdout.strip() == expected
+
+
+def verify_foundation_state(profile: Mapping[str, Any], kubeconfig: Path | None) -> dict[str, Any]:
+    """Confirm the read-only Cozystack 1.8 foundation required by native recipes."""
+    if kubeconfig is None:
+        raise PreflightError("kubeconfig is required for live foundation verification")
+    resources = {
+        "tenant": _kubectl_json(kubeconfig, "tenant", "root", "tenant-root"),
+        "platformPackage": _kubectl_json(kubeconfig, "package", "cozystack.cozystack-platform", "cozy-system"),
+        "networkingPackage": _kubectl_json(kubeconfig, "package", "cozystack.networking", "cozy-system"),
+        "platformHelmRelease": _kubectl_json(kubeconfig, "helmrelease", "cozystack-platform", "cozy-system"),
+        "packagesRepository": _kubectl_json(kubeconfig, "ocirepository", "cozystack-packages", "cozy-system"),
+        "ciliumNetworkPolicyCRD": _kubectl_json(kubeconfig, "crd", "ciliumnetworkpolicies.cilium.io"),
+        "ciliumClusterwideNetworkPolicyCRD": _kubectl_json(kubeconfig, "crd", "ciliumclusterwidenetworkpolicies.cilium.io"),
+    }
+    storage_class = _monitoring_storage_class(profile)
+    if storage_class:
+        resources["monitoringStorageClass"] = _kubectl_json(kubeconfig, "storageclass", storage_class)
+    if not _condition_true(resources["platformHelmRelease"], "Ready"):
+        raise PreflightError("foundation HelmRelease cozy-system/cozystack-platform is not Ready")
+    tag = _nested(resources["packagesRepository"], "spec", "ref", "tag")
+    if tag is not None and tag != "1.8.0":
+        raise PreflightError("foundation OCIRepository cozy-system/cozystack-packages is not tagged 1.8.0")
+    return {
+        "ready": True,
+        "cozystackVersion": "1.8.0",
+        "checked": sorted(resources),
+        "monitoringStorageClass": storage_class,
+    }
+
+
+def _kubectl_json(kubeconfig: Path, resource: str, name: str, namespace: str | None = None) -> dict[str, Any]:
+    command = ["kubectl", "--kubeconfig", str(kubeconfig), "get", resource, name]
+    if namespace:
+        command.extend(["--namespace", namespace])
+    command.extend(["--output", "json"])
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=KUBECTL_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as error:
+        raise PreflightError(f"foundation read timed out for {resource}/{name}") from error
+    if result.returncode != 0:
+        raise PreflightError(f"foundation resource is unavailable: {resource}/{name}")
+    try:
+        document = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise PreflightError(f"foundation resource returned invalid JSON: {resource}/{name}") from error
+    if not isinstance(document, dict):
+        raise PreflightError(f"foundation resource returned invalid data: {resource}/{name}")
+    return document
+
+
+def _condition_true(document: Mapping[str, Any], condition_type: str) -> bool:
+    conditions = _nested(document, "status", "conditions")
+    return isinstance(conditions, list) and any(
+        isinstance(condition, Mapping)
+        and condition.get("type") == condition_type
+        and condition.get("status") == "True"
+        for condition in conditions
+    )
+
+
+def _nested(value: Mapping[str, Any], *parts: str) -> Any:
+    current: Any = value
+    for part in parts:
+        if not isinstance(current, Mapping):
+            return None
+        current = current.get(part)
+    return current
+
+
+def _monitoring_storage_class(profile: Mapping[str, Any]) -> str | None:
+    settings = profile.get("modules", {})
+    configuration = profile.get("configuration", {})
+    if not isinstance(settings, Mapping) or not isinstance(configuration, Mapping):
+        return None
+    monitoring = settings.get("monitoring")
+    values = configuration.get("monitoring")
+    if not isinstance(monitoring, Mapping) or monitoring.get("desired") != "enabled" or not isinstance(values, Mapping):
+        return None
+    storage_class = values.get("storageClass")
+    return storage_class if isinstance(storage_class, str) and storage_class else None
 
 
 def _read_json(path: Path) -> dict[str, Any]:
