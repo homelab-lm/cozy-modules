@@ -23,6 +23,8 @@ class KubernetesClient(Protocol):
 
     def merge_patch(self, target: Mapping[str, Any], patch: Mapping[str, Any]) -> dict[str, Any] | None: ...
 
+    def create(self, manifest: Mapping[str, Any]) -> dict[str, Any] | None: ...
+
     def wait_target(self, target: Mapping[str, Any]) -> dict[str, Any]: ...
 
     def wait_module(self, module: Module) -> Mapping[str, Any]: ...
@@ -31,9 +33,10 @@ class KubernetesClient(Protocol):
 class KubectlClient:
     """Small allowlisted Kubernetes client with server dry-run by default."""
 
-    def __init__(self, kubeconfig: Path | None = None, *, execute: bool = False):
+    def __init__(self, kubeconfig: Path | None = None, *, execute: bool = False, timeout_seconds: int = 1200):
         self.kubeconfig = kubeconfig
         self.execute = execute
+        self.timeout_seconds = timeout_seconds
 
     def read(self, target: Mapping[str, Any]) -> dict[str, Any] | None:
         return read_target(target, self.kubeconfig)
@@ -62,8 +65,33 @@ class KubectlClient:
             raise ApplyError("Kubernetes returned an unexpected patch response.")
         return response
 
+    def create(self, manifest: Mapping[str, Any]) -> dict[str, Any] | None:
+        target = _target_from_manifest(manifest)
+        resource = _resource(target)
+        arguments = ["kubectl"]
+        if self.kubeconfig:
+            arguments.extend(["--kubeconfig", str(self.kubeconfig)])
+        arguments.extend(["create", "-f", "-", "-o", "json"])
+        if target.get("namespace"):
+            arguments.extend(["-n", target["namespace"]])
+        if not self.execute:
+            arguments.append("--dry-run=server")
+        try:
+            result = subprocess.run(arguments, input=json.dumps(manifest), capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ApplyError("Kubernetes create failed or timed out.") from error
+        if result.returncode:
+            raise ApplyError(f"Kubernetes rejected Tenant creation for {resource}.")
+        try:
+            response = json.loads(result.stdout)
+        except json.JSONDecodeError as error:
+            raise ApplyError("Kubernetes returned an invalid create response.") from error
+        if not isinstance(response, dict):
+            raise ApplyError("Kubernetes returned an unexpected create response.")
+        return response
+
     def wait_target(self, target: Mapping[str, Any]) -> dict[str, Any]:
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + self.timeout_seconds
         while time.monotonic() < deadline:
             current = self.read(target)
             if current is not None:
@@ -72,7 +100,7 @@ class KubectlClient:
         raise ApplyError("Dependent native target did not appear.")
 
     def wait_module(self, module: Module) -> Mapping[str, Any]:
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + self.timeout_seconds
         last: Mapping[str, Any] | None = None
         while time.monotonic() < deadline:
             observation = kubectl_status({module.id: module}, self.kubeconfig)["modules"][module.id]
@@ -119,6 +147,7 @@ def apply_profile(
         if recipe["state"] != "ready":
             skipped.append({"module": module_id, "reason": recipe["state"], "blockers": recipe["blockers"]})
             continue
+        module_applied: list[dict[str, Any]] = []
         for operation in recipe["operations"]:
             if operation.get("apply") != "coordinator-window":
                 skipped.append(_skipped(module_id, operation))
@@ -130,6 +159,16 @@ def apply_profile(
                 return _result(profile, execute, applied, skipped, errors, modules)
             result["module"] = module_id
             applied.append(result)
+            module_applied.append(result)
+        if execute and any(item["state"] == "applied" for item in module_applied):
+            try:
+                readiness = kubernetes.wait_module(modules[module_id])
+            except (ApplyError, RuntimeError) as error:
+                errors.append({"module": module_id, "kind": "module-readiness", "error": str(error)})
+                return _result(profile, execute, applied, skipped, errors, modules)
+            for item in module_applied:
+                if item["state"] == "applied":
+                    item["readiness"] = readiness
     return _result(profile, execute, applied, skipped, errors, modules)
 
 
@@ -137,6 +176,8 @@ def _apply_operation(
     client: KubernetesClient, module: Module, operation: Mapping[str, Any], execute: bool
 ) -> dict[str, Any]:
     target = operation.get("target")
+    if operation.get("kind") == "tenant-create-if-requested":
+        return _create_tenant_if_requested(client, operation, execute)
     if not isinstance(target, Mapping):
         raise ApplyError("Native operation has no target.")
     target = dict(target)
@@ -145,6 +186,8 @@ def _apply_operation(
         current = client.read(target)
     except ReadError as error:
         raise ApplyError(str(error)) from error
+    if current is None and operation.get("requireExisting"):
+        raise ApplyError("Profile requires an existing target Tenant unless childTenant.create is true.")
     if current is None and not execute:
         return {
             "kind": operation["kind"],
@@ -162,18 +205,38 @@ def _apply_operation(
     response = client.merge_patch(target, patch)
     if response is None:
         raise ApplyError("Kubernetes did not return the patched resource.")
-    if execute:
-        evidence = client.wait_module(module)
-        _read_current(client, target)
-    else:
-        evidence = None
     return {
         "kind": operation["kind"],
         "target": target,
         "state": "applied" if execute else "dry-run",
         "resourceVersion": current["metadata"]["resourceVersion"],
         "resultResourceVersion": response.get("metadata", {}).get("resourceVersion"),
-        "readiness": evidence,
+    }
+
+
+def _create_tenant_if_requested(
+    client: KubernetesClient, operation: Mapping[str, Any], execute: bool
+) -> dict[str, Any]:
+    if operation.get("when") is not True:
+        return {"kind": operation["kind"], "state": "not-requested"}
+    manifest = operation.get("manifest")
+    if not isinstance(manifest, Mapping):
+        raise ApplyError("Tenant creation operation has no manifest.")
+    target = _target_from_manifest(manifest)
+    try:
+        existing = client.read(target)
+    except ReadError as error:
+        raise ApplyError(str(error)) from error
+    if existing is not None:
+        return {"kind": operation["kind"], "target": target, "state": "in-sync"}
+    response = client.create(manifest)
+    if response is None:
+        raise ApplyError("Kubernetes did not return the created Tenant.")
+    return {
+        "kind": operation["kind"],
+        "target": target,
+        "state": "created" if execute else "dry-run",
+        "resultResourceVersion": response.get("metadata", {}).get("resourceVersion"),
     }
 
 
@@ -224,6 +287,21 @@ def _resource(target: Mapping[str, Any]) -> str:
     if not resource or not isinstance(target.get("name"), str):
         raise ApplyError("Native operation target is not allowlisted.")
     return resource
+
+
+def _target_from_manifest(manifest: Mapping[str, Any]) -> dict[str, Any]:
+    metadata = manifest.get("metadata")
+    if not isinstance(metadata, Mapping):
+        raise ApplyError("Manifest metadata is required.")
+    target = {
+        "apiVersion": manifest.get("apiVersion"),
+        "kind": manifest.get("kind"),
+        "name": metadata.get("name"),
+    }
+    if metadata.get("namespace"):
+        target["namespace"] = metadata["namespace"]
+    _resource(target)
+    return target
 
 
 def _lookup(value: Any, path: str) -> Any:

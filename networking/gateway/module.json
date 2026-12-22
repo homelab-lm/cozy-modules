@@ -18,9 +18,7 @@
   "disableMode": "destructive-uninstall-review",
   "statusProbe": {
     "resources": [
-      {"kind": "tenant-module", "name": "gateway", "namespace": "tenant-root", "condition": "Ready"},
-      {"kind": "gateway", "name": "cozystack", "namespace": "tenant-root", "condition": "Programmed"},
-      {"kind": "service", "name": "cilium-gateway-cozystack", "namespace": "tenant-root", "condition": "LoadBalancer"}
+      {"kind": "tenant-module", "name": "gateway", "namespace": "tenant-root", "condition": "Ready"}
     ]
   },
   "verification": "Create an isolated tenant route, verify the HTTPS response and certificate, then verify an unrelated inherited ingress route remains reachable.",

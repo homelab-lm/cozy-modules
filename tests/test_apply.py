@@ -26,6 +26,19 @@ class Client:
         current["metadata"]["resourceVersion"] = str(int(current["metadata"]["resourceVersion"]) + 1)
         return copy.deepcopy(current)
 
+    def create(self, manifest):
+        target = {
+            "apiVersion": manifest["apiVersion"],
+            "kind": manifest["kind"],
+            "name": manifest["metadata"]["name"],
+            "namespace": manifest["metadata"].get("namespace"),
+        }
+        key = self._key(target)
+        if key in self.resources:
+            raise RuntimeError("already exists")
+        self.resources[key] = {"metadata": {"resourceVersion": "1"}, "spec": copy.deepcopy(manifest.get("spec", {}))}
+        return copy.deepcopy(self.resources[key])
+
     def wait(self, target):
         self.waits.append(copy.deepcopy(target))
 
@@ -152,6 +165,46 @@ class ApplyTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertEqual(result["applied"][0]["module"], "ingress")
         self.assertEqual(result["errors"], [{"module": "etcd", "kind": "tenant-merge-patch", "error": "conflict"}])
+
+    def test_module_readiness_waits_after_all_module_operations(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["keycloak"]["desired"] = "enabled"
+        client = Client(self.resources)
+        result = apply_profile(ROOT, profile, execute=True, client=client)
+        self.assertTrue(result["success"])
+        self.assertEqual([item["kind"] for item in result["applied"]], ["package-enable", "platform-package-merge-patch"])
+        self.assertEqual(client.waits, ["keycloak"])
+
+    def test_opentelemetry_can_create_an_explicitly_requested_child_tenant(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["monitoring"]["desired"] = "enabled"
+        profile["modules"]["opentelemetry"]["desired"] = "enabled"
+        profile["configuration"]["opentelemetry"]["childTenant"] = {
+            "namespace": "tenant-root", "name": "traces", "create": True,
+        }
+        client = Client(self.resources)
+        result = apply_profile(ROOT, profile, execute=True, client=client)
+        self.assertTrue(result["success"])
+        created = next(item for item in result["applied"] if item["kind"] == "tenant-create-if-requested")
+        self.assertEqual(created["state"], "created")
+        self.assertIn(("apps.cozystack.io/v1alpha1", "Tenant", "traces", "tenant-root"), client.resources)
+
+    def test_opentelemetry_requires_existing_child_tenant_without_create(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["monitoring"]["desired"] = "enabled"
+        profile["modules"]["opentelemetry"]["desired"] = "enabled"
+        profile["configuration"]["opentelemetry"]["childTenant"] = {
+            "namespace": "tenant-root", "name": "traces", "create": False,
+        }
+        result = apply_profile(ROOT, profile, client=Client(self.resources))
+        self.assertFalse(result["success"])
+        self.assertIn("requires an existing target Tenant", result["errors"][0]["error"])
 
 
 if __name__ == "__main__":
