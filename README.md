@@ -8,11 +8,29 @@ The administrator manager is published independently from application Marketplac
 
 ## Local checks
 
-The module manager is a Python standard-library CLI. It plans changes and
-observes declared resources. It does not apply a Kubernetes change.
+The module manager provides planning, preflight and explicit native apply.
 
 ```sh
 python -m cozy_modules validate --catalog . --profile profiles/laboratory.json
 python -m cozy_modules plan --catalog . --profile profiles/laboratory.json --operation enable
 python -m cozy_modules status --catalog . --snapshot tests/fixtures/status.json
 ```
+
+## Clean installation
+
+Start with a Cozystack 1.8.0 cluster, its storage and ingress foundation,
+an explicit kubeconfig, an environment profile including `delivery`, and
+the Secrets referenced by that profile. Publish the reviewed commit with
+the manager release workflow and use its immutable image and package digests.
+
+```sh
+python -m cozy_modules preflight --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig
+python -m cozy_modules apply --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig
+python -m cozy_modules apply --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig --execute
+```
+
+The default apply sends server-side dry-run native patches and describes the
+manager package installation. Execute mode waits for native readiness, taps
+the pinned package, installs its manager, and verifies the declared Keycloak
+bootstrap account. It appends the result and duration to `verification.json`.
+External runbooks and manual backend manifests are reported separately.
