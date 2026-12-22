@@ -2,6 +2,7 @@ manager:
   image: example.invalid/cozy-modules-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   imagePullSecrets: []
   adminGroup: cozystack-cluster-admin
+  dashboardURL: ""
   audit:
     existingClaim: ""
     storageClass: replicated

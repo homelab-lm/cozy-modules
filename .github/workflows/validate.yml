@@ -49,5 +49,5 @@ jobs:
       - name: Build offline manager runtime for the lab architecture
         run: |
           docker buildx build --platform linux/amd64 --load --tag cozy-modules-manager:ci .
-          docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint python cozy-modules-manager:ci -c 'import jsonschema; from cozy_modules.catalog import validate_catalog; from pathlib import Path; validate_catalog(Path("/app"))'
+          docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint python cozy-modules-manager:ci -c 'import jsonschema; from cozy_modules.catalog import load_profile, validate_catalog; from cozy_modules.recipes import validate_recipes; from pathlib import Path; root=Path("/app"); profile=load_profile(root / "profiles/laboratory.json"); modules=validate_catalog(root, root / "profiles/laboratory.json"); validate_recipes(root, modules, profile)'
           docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint kubectl cozy-modules-manager:ci version --client

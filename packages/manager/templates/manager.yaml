@@ -40,10 +40,14 @@ spec:
               value: /var/lib/cozy-modules/audit.jsonl
             - name: COZY_MODULES_PROFILE
               value: /app/profiles/laboratory.json
+            - name: COZY_MODULES_DASHBOARD_URL
+              value: {{ .Values.manager.dashboardURL | quote }}
             - name: COZY_MODULES_BIND
               value: 127.0.0.1
             - name: HOME
               value: /tmp
+            - name: COZY_MODULES_DASHBOARD_URL
+              value: {{ .Values.manager.dashboardURL | quote }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
