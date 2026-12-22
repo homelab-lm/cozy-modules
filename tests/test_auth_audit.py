@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 from ui.audit import AuditError, AuditLog
 from ui.auth import AuthConfig, AuthenticationError, AuthorizationError, authenticate
-from ui.server import Handler
+from ui.server import Handler, validate_bind
 
 
 class AuthTests(unittest.TestCase):
@@ -20,12 +20,25 @@ class AuthTests(unittest.TestCase):
         with self.assertRaises(AuthenticationError):
             authenticate({"Authorization": "Basic ignored"}, config)
         with self.assertRaises(AuthorizationError):
-            authenticate({"X-Forwarded-User": "intruder", "X-Forwarded-Groups": "tenant-root-admin"}, config)
+            authenticate({"X-Forwarded-User": "intruder", "X-Forwarded-Groups": "tenant-root-admin"}, config, "127.0.0.1")
+
+    def test_trusted_proxy_rejects_non_loopback_header_spoofing(self):
+        with self.assertRaises(AuthenticationError):
+            authenticate(
+                {"X-Forwarded-User": "attacker", "X-Forwarded-Groups": "cozystack-cluster-admin"},
+                AuthConfig("trusted-proxy", "cozystack-cluster-admin"),
+                "10.244.1.15",
+            )
+
+    def test_trusted_proxy_requires_loopback_bind(self):
+        with self.assertRaises(AuthenticationError):
+            validate_bind(AuthConfig("trusted-proxy", "cozystack-cluster-admin"), "0.0.0.0")
 
     def test_trusted_proxy_accepts_only_authorized_principal(self):
         identity = authenticate(
             {"X-Forwarded-Preferred-Username": "miguel", "X-Forwarded-Groups": "tenant-root-admin,cozystack-cluster-admin"},
             AuthConfig("trusted-proxy", "cozystack-cluster-admin"),
+            "127.0.0.1",
         )
         self.assertEqual(identity.principal, "miguel")
         self.assertEqual(identity.mode, "trusted-proxy")
@@ -40,7 +53,7 @@ class AuditTests(unittest.TestCase):
     def test_file_audit_excludes_payload_and_exports_records(self):
         with tempfile.TemporaryDirectory() as directory:
             audit = AuditLog(Path(directory) / "audit.jsonl")
-            audit.record(principal="miguel", auth_mode="trusted-proxy", action="plan", outcome="ready", module="etcd", resource_version="42")
+            audit.record(principal="miguel", auth_mode="trusted-proxy", action="plan", operation="enable", outcome="ready", module="etcd", resource_version="42")
             records = audit.export()
         self.assertEqual(records[0]["principal"], "miguel")
         self.assertNotIn("payload", records[0])

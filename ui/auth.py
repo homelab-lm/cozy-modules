@@ -48,13 +48,15 @@ class AuthConfig:
         return cls(mode=mode, admin_group=group, basic_password=password)
 
 
-def authenticate(headers: Mapping[str, str], config: AuthConfig) -> Identity:
+def authenticate(headers: Mapping[str, str], config: AuthConfig, peer_host: str | None = None) -> Identity:
     if config.mode == "trusted-proxy":
-        return _trusted_proxy_identity(headers, config)
+        return _trusted_proxy_identity(headers, config, peer_host)
     return _emergency_identity(headers, config)
 
 
-def _trusted_proxy_identity(headers: Mapping[str, str], config: AuthConfig) -> Identity:
+def _trusted_proxy_identity(headers: Mapping[str, str], config: AuthConfig, peer_host: str | None) -> Identity:
+    if peer_host not in {"127.0.0.1", "::1"}:
+        raise AuthenticationError("Trusted proxy traffic must originate from loopback")
     if headers.get("Authorization", "").lower().startswith("basic "):
         raise AuthenticationError("Basic authentication is disabled for the OIDC endpoint")
     principal = headers.get("X-Forwarded-Preferred-Username") or headers.get("X-Forwarded-User", "")

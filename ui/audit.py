@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -19,13 +20,14 @@ class AuditLog:
         self.path = path
         self.logger = logging.getLogger("cozy_modules.audit")
 
-    def record(self, *, principal: str, auth_mode: str, action: str, outcome: str,
+    def record(self, *, principal: str, auth_mode: str, action: str, operation: str, outcome: str,
                module: str | None, resource_version: str | None) -> None:
         event = {
             "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "principal": principal,
             "authMode": auth_mode,
             "action": action,
+            "operation": operation,
             "outcome": outcome,
             "module": module,
             "resourceVersion": resource_version,
@@ -51,7 +53,12 @@ class AuditLog:
         try:
             if not self.path.is_file():
                 return []
-            records = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines() if line]
+            lines = deque(maxlen=limit)
+            with self.path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    if line.strip():
+                        lines.append(line)
+            records = [json.loads(line) for line in lines]
         except (OSError, json.JSONDecodeError) as error:
             raise AuditError("The audit log cannot be exported") from error
         return records[-limit:]
