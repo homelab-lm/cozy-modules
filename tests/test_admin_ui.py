@@ -13,6 +13,10 @@ class AdminUITests(unittest.TestCase):
         self.assertIn("Tenant module guide", html)
         self.assertIn("Native tenant modules", html)
         self.assertIn("External providers", html)
+        self.assertIn("Component version:", html)
+        self.assertIn("Artifact revision:", html)
+        self.assertIn("evidenceSourceUrl", html)
+        self.assertIn("url.protocol === 'https:'", html)
 
 
 if __name__ == "__main__":

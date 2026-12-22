@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -35,6 +36,25 @@ class VerificationTests(unittest.TestCase):
             (root / "verification.json").write_text('{"modules":{"sample":[{"result":"ready"}]}}')
             with self.assertRaises(CatalogError):
                 load_evidence(root)
+
+    def test_evidence_compares_only_compatible_live_metadata(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(evidence_for(root, "knative", {"version": "1.24.2"})[0]["staleness"], "current")
+        self.assertEqual(evidence_for(root, "knative", {"version": "1.24.3"})[0]["staleness"], "version-mismatch")
+        self.assertEqual(
+            evidence_for(root, "knative", {"revision": "unrelated"})[0]["staleness"],
+            "unknown-until-live-revision-match",
+        )
+        self.assertEqual(evidence_for(root, "vast-ai", {"version": "anything"})[0]["staleness"], "historical-only")
+
+    def test_evidence_sources_and_dates_are_real_local_references(self):
+        root = Path(__file__).resolve().parents[1]
+        for entries in load_evidence(root).values():
+            for entry in entries:
+                date.fromisoformat(entry["date"])
+                for source in entry["sources"]:
+                    if not source.startswith("https://"):
+                        self.assertTrue((root / source).is_file(), source)
 
 
 if __name__ == "__main__":

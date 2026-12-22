@@ -22,6 +22,7 @@ REQUIRED_FIELDS = {
     "staleness",
 }
 STALE_STATES = {"current", "unknown-until-live-revision-match", "historical-only"}
+DERIVED_STALE_STATES = {"revision-mismatch", "version-mismatch"}
 
 
 def load_evidence(root: Path) -> dict[str, list[dict[str, Any]]]:
@@ -42,9 +43,17 @@ def load_evidence(root: Path) -> dict[str, list[dict[str, Any]]]:
     return normalized
 
 
-def evidence_for(root: Path, module_id: str) -> list[dict[str, Any]]:
-    """Return a copy of a module's historical entries, or an empty list."""
-    return deepcopy(load_evidence(root).get(module_id, []))
+def evidence_for(
+    root: Path, module_id: str, observed: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Return historical entries annotated against compatible live metadata.
+
+    ``checkedRevision`` represents an artifact revision observed at test time.
+    ``evidenceCommit`` only records the repository commit that documented a
+    test, so it is deliberately excluded from live compatibility checks.
+    """
+    entries = deepcopy(load_evidence(root).get(module_id, []))
+    return [_with_staleness(entry, observed) for entry in entries]
 
 
 def _normalize_entry(module_id: str, entry: Any) -> dict[str, Any]:
@@ -69,4 +78,39 @@ def _normalize_entry(module_id: str, entry: Any) -> dict[str, Any]:
         raise CatalogError(f"verification.json: {module_id}.staleness is not supported")
     if "kind" in entry and entry["kind"] not in {"runtime", "planning"}:
         raise CatalogError(f"verification.json: {module_id}.kind must be runtime or planning")
+    for field in ("platformRelease", "evidenceCommit"):
+        if field in entry and entry[field] is not None and not isinstance(entry[field], str):
+            raise CatalogError(f"verification.json: {module_id}.{field} must be a string or null")
+    if "components" in entry:
+        if not isinstance(entry["components"], list) or not all(
+            isinstance(component, dict)
+            and isinstance(component.get("name"), str)
+            and isinstance(component.get("version"), str)
+            for component in entry["components"]
+        ):
+            raise CatalogError(f"verification.json: {module_id}.components must contain name/version objects")
     return deepcopy(entry)
+
+
+def _with_staleness(entry: dict[str, Any], observed: dict[str, Any] | None) -> dict[str, Any]:
+    if entry["staleness"] == "historical-only" or not isinstance(observed, dict):
+        return entry
+    revision = _observed_value(observed, "revision", "observedRevision")
+    version = _observed_value(observed, "version", "observedVersion")
+    checked_revision = entry["checkedRevision"]
+    checked_version = entry["checkedVersion"]
+    if checked_revision and revision:
+        entry["staleness"] = "current" if checked_revision == revision else "revision-mismatch"
+    elif checked_version and version:
+        entry["staleness"] = "current" if checked_version == version else "version-mismatch"
+    else:
+        entry["staleness"] = "unknown-until-live-revision-match"
+    return entry
+
+
+def _observed_value(observed: dict[str, Any], *names: str) -> str | None:
+    for name in names:
+        value = observed.get(name)
+        if isinstance(value, str) and value:
+            return value
+    return None

@@ -59,6 +59,7 @@ const el = id => document.getElementById(id);
 let modules = [];
 let selected = null;
 const actionable = new Set(['computeplane', 'etcd', 'keda', 'nfs-csi', 'seaweedfs', 'velero']);
+const sourceRoot = 'https://github.com/homelab-lm/cozy-modules/blob/main/';
 
 function node(tag, text, cls) {
   const element = document.createElement(tag);
@@ -75,8 +76,21 @@ function link(text, href) {
   return element;
 }
 
+function safeUrl(value) {
+  try {
+    const url = new URL(value, window.location.origin);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function sourceUrl(module) {
-  return module.source?.url || module.source?.upstream || null;
+  return safeUrl(module.source?.url || module.source?.upstream || '');
+}
+
+function evidenceSourceUrl(source) {
+  return safeUrl(source.startsWith('https://') ? source : sourceRoot + source);
 }
 
 function observedLabel(observed) {
@@ -141,9 +155,22 @@ function render() {
         history.append(node('strong', `Historical ${evidence.kind || 'runtime'}: ${evidence.result}`));
         history.append(node('span', `${evidence.date || 'undated'} · ${evidence.environment || 'environment not recorded'}`, 'scope'));
         if (evidence.summary) history.append(node('span', evidence.summary, 'scope'));
+        if (evidence.checkedVersion) history.append(node('span', `Component version: ${evidence.checkedVersion}`, 'scope'));
+        if (evidence.checkedRevision) history.append(node('span', `Artifact revision: ${evidence.checkedRevision}`, 'scope'));
+        if (evidence.evidenceCommit) history.append(node('span', `Evidence commit: ${evidence.evidenceCommit}`, 'scope'));
+        if (evidence.components?.length) history.append(node('span', `Test components: ${evidence.components.map(c => `${c.name} ${c.version}`).join(', ')}`, 'scope'));
         if (evidence.staleness) history.append(node('span', `Staleness: ${evidence.staleness}`, 'scope'));
         const sources = evidence.sources || [];
-        if (sources.length) history.append(node('span', `Sources: ${sources.join(', ')}`, 'scope'));
+        if (sources.length) {
+          const sourceLine = node('span', null, 'scope');
+          sourceLine.append('Sources: ');
+          sources.forEach((source, index) => {
+            if (index) sourceLine.append(', ');
+            const href = evidenceSourceUrl(source);
+            sourceLine.append(href ? link(source, href) : node('span', source));
+          });
+          history.append(sourceLine);
+        }
         card.append(history);
       }
       const actions = node('div', null, 'row actions');
