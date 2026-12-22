@@ -127,7 +127,14 @@ def render_recipe(root: Path, module_id: str, profile: Mapping[str, Any]) -> dic
     state = _render_state(recipe, desired, blockers)
     operations = []
     if desired == "enabled" and not blockers:
-        operations = [_resolve_operation(operation, config) for operation in recipe["operations"]]
+        for operation in recipe["operations"]:
+            if (
+                module_id == "opentelemetry"
+                and config.get("childTenant") is None
+                and operation.get("kind") in {"tenant-create-if-requested", "tenant-merge-patch"}
+            ):
+                continue
+            operations.append(_resolve_operation(operation, config))
     return {
         "schemaVersion": RECIPE_VERSION,
         "id": module_id,
@@ -165,6 +172,12 @@ def _configuration_blockers(
         value = _lookup(config, path)
         if value is None or (isinstance(value, str) and value.startswith("<required:")):
             blockers.append(f"set configuration.{recipe['id']}.{path}")
+    if recipe.get("id") == "opentelemetry" and isinstance(config.get("childTenant"), dict):
+        child = config["childTenant"]
+        for field in ("namespace", "name"):
+            value = child.get(field)
+            if value is None or (isinstance(value, str) and value.startswith("<required:")):
+                blockers.append(f"set configuration.opentelemetry.childTenant.{field}")
     exclusive = recipe.get("exclusiveConfiguration")
     if isinstance(exclusive, dict):
         path = exclusive.get("path")
@@ -216,6 +229,18 @@ def _validate_profile_configuration(recipe: Mapping[str, Any], config: Any, modu
     errors: list[str] = []
     errors.extend(_unknown_fields(config, schema, f"profile: configuration.{module_id}"))
     errors.extend(_wrong_types(config, schema, f"profile: configuration.{module_id}"))
+    if module_id == "opentelemetry" and config.get("childTenant") is not None:
+        child = config["childTenant"]
+        if isinstance(child, dict):
+            for field in ("namespace", "name"):
+                if field not in child:
+                    errors.append(
+                        f"profile: configuration.opentelemetry.childTenant.{field} is required when childTenant is configured"
+                    )
+                elif not isinstance(child[field], str) or not child[field]:
+                    errors.append(
+                        f"profile: configuration.opentelemetry.childTenant.{field} must be a non-empty string"
+                    )
     return errors
 
 

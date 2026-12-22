@@ -75,6 +75,16 @@ class RecipeTests(unittest.TestCase):
         }])
         self.assertNotIn("size", storage[0])
 
+    def test_opentelemetry_root_only_profile_omits_child_tenant_operations(self) -> None:
+        profile = deepcopy(self.laboratory)
+        profile["modules"]["opentelemetry"]["desired"] = "enabled"
+        profile["configuration"]["opentelemetry"].pop("childTenant", None)
+
+        rendered = render_recipe(ROOT, "opentelemetry", profile)
+
+        self.assertEqual(rendered["state"], "ready")
+        self.assertEqual([operation["kind"] for operation in rendered["operations"]], ["monitoring-merge-patch"])
+
     def test_environment_owned_inputs_block_without_rendering_operations(self) -> None:
         for module_id in ("nfs-csi", "opentelemetry"):
             with self.subTest(module_id=module_id):
