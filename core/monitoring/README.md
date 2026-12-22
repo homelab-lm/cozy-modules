@@ -37,3 +37,11 @@ fixture as a production sizing profile.
 The fixtures are disposable. Delete the two Tenant resources first and let
 their normal Helm cleanup remove the tenant namespaces, HelmReleases, policies
 and PVCs; do not remove finalizers manually.
+
+The trial's tenants, workloads, policies and PVCs were removed. All 159 platform
+HelmReleases and 36 bound PVCs returned to their initial healthy state. Three
+trial-only PV records remain Released and deleting because LINSTOR is retrying
+stale 10 GiB volume creation on undersized pools during reclamation. Their
+attachments were verified unused and removed; their LINSTOR definitions are
+marked `DELETE`. The two pools recovered to about 9.62 GiB free each. The CSI
+provisioner finalizers remain intact while reclamation is pending.
