@@ -24,5 +24,5 @@ class ManagerDeploymentTest(unittest.TestCase):
         self.assertNotIn("package", values)
         self.assertEqual(values["manager"]["profileData"], self.profile)
         with patch("cozy_modules.deployment.run_command") as command:
-            self.assertEqual(install_manager(self.profile, Path("config"), "cozypkg", execute=False)["state"], "planned")
+            self.assertEqual(install_manager(self.profile, Path("config"), execute=False)["state"], "planned")
             command.assert_not_called()

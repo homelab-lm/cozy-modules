@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+export COZY_MODULES_START_EPOCH="$(date +%s)"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+runtime=$(mktemp -d)
+trap 'rm -rf -- "$runtime"' EXIT HUP INT TERM
+python3 -m venv "$runtime"
+"$runtime/bin/python" -m pip install --quiet --require-hashes --requirement "$root/requirements.lock"
+cd "$root"
+"$runtime/bin/python" -m cozy_modules apply "$@"

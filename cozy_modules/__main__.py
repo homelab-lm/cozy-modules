@@ -39,7 +39,6 @@ def parser() -> argparse.ArgumentParser:
         action.add_argument("--kubeconfig", type=Path, required=True)
         if name == "apply":
             action.add_argument("--execute", action="store_true", help="Explicitly permit writes; default is server dry-run")
-            action.add_argument("--cozypkg", default="cozypkg", help="Path to Cozystack 1.8.0 cozypkg")
     return command
 
 
@@ -57,7 +56,7 @@ def main() -> int:
                 assert_cluster(load_profile(arguments.profile), arguments.kubeconfig)
                 output = preflight(arguments.catalog, arguments.profile, kubeconfig=arguments.kubeconfig)
             else:
-                output = run_apply(arguments.catalog, arguments.profile, arguments.kubeconfig, execute=arguments.execute, cozypkg=arguments.cozypkg)
+                output = run_apply(arguments.catalog, arguments.profile, arguments.kubeconfig, execute=arguments.execute)
         elif arguments.command == "plan":
             profile = load_profile(arguments.profile)
             observed = (

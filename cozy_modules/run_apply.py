@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -21,27 +22,29 @@ def _record(path: Path, result: dict) -> None:
     temporary.replace(path)
 
 
-def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool, cozypkg: str) -> dict:
-    profile = load_profile(profile_path)
-    assert_cluster(profile, kubeconfig)
+def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool) -> dict:
     started = time.monotonic()
-    result = {"date": datetime.now(timezone.utc).isoformat(), "profile": profile["id"],
-              "clusterApiServer": profile["clusterApiServer"], "cozystackVersion": "1.8.0",
-              "commit": subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip(),
+    result = {"date": datetime.now(timezone.utc).isoformat(), "cozystackVersion": "1.8.0",
               "mode": "execute" if execute else "server-dry-run", "success": False}
     try:
+        profile = load_profile(profile_path)
+        result.update(profile=profile["id"], clusterApiServer=profile.get("clusterApiServer"))
+        result["commit"] = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+        assert_cluster(profile, kubeconfig)
         result["preflight"] = preflight(root, profile_path, kubeconfig=kubeconfig)
         result["native"] = apply_profile(root, profile, kubeconfig=kubeconfig, execute=execute)
         if result["native"]["success"]:
-            result["manager"] = install_manager(profile, kubeconfig, cozypkg, execute=execute)
+            result["manager"] = install_manager(profile, kubeconfig, execute=execute)
             if execute:
                 from .login import verify_login
                 result["login"] = verify_login(profile, kubeconfig)
             result["success"] = not execute or result.get("login", {}).get("success") is True
-    except (ApplyError, ValueError, RuntimeError) as exc:
+    except (ApplyError, ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
         result["error"] = str(exc)
     finally:
         result["durationSeconds"] = round(time.monotonic() - started, 3)
+        if wrapper_started := os.environ.get("COZY_MODULES_START_EPOCH"):
+            result["commandDurationSeconds"] = round(time.time() - float(wrapper_started), 3)
         if execute:
             _record(root / "verification.json", result)
     return result

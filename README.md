@@ -26,11 +26,14 @@ the manager release workflow and use its immutable image and package digests.
 ```sh
 python -m cozy_modules preflight --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig
 python -m cozy_modules apply --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig
-python -m cozy_modules apply --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig --execute
+./scripts/apply --profile /path/to/profile.json --kubeconfig /path/to/kubeconfig --execute
 ```
 
 The default apply sends server-side dry-run native patches and describes the
-manager package installation. Execute mode waits for native readiness, taps
+manager package installation. Execute mode waits for native readiness, connects
 the pinned package, installs its manager, and verifies the declared Keycloak
 bootstrap account. It appends the result and duration to `verification.json`.
 External runbooks and manual backend manifests are reported separately.
+The wrapper creates an isolated Python environment from the hash-pinned lockfile.
+The Cozystack 1.8 Tap API consumes the pre-created registry Secret in-cluster,
+so a local registry login and local package publisher are not prerequisites.

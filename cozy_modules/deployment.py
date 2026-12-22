@@ -41,7 +41,7 @@ def manager_manifest(profile: dict) -> dict:
             "spec": {"variant": "default", "components": {"manager": {"values": values}}}}
 
 
-def install_manager(profile: dict, kubeconfig: Path, cozypkg: str, *, execute: bool) -> dict:
+def install_manager(profile: dict, kubeconfig: Path, *, execute: bool) -> dict:
     manifest = manager_manifest(profile)
     artifact = profile["delivery"]["package"]
     evidence = {"state": "planned", "package": MANAGER, "reference": artifact["reference"],
@@ -49,17 +49,34 @@ def install_manager(profile: dict, kubeconfig: Path, cozypkg: str, *, execute: b
     if not execute:
         return evidence
     kubectl = ["kubectl", "--kubeconfig", str(kubeconfig)]
-    tap = [cozypkg, "tap", artifact["reference"], "--kubeconfig", str(kubeconfig)]
+    # Cozystack 1.8's native Tap API materializes the package in-cluster, using
+    # the pre-created pull Secret. No local registry login is needed.
+    tap = {"apiVersion": "core.cozystack.io/v1alpha1", "kind": "Tap",
+           "metadata": {"name": MANAGER}, "spec": {"url": artifact["reference"]}}
     if artifact.get("pullSecretName"):
-        tap.extend(["--secret", artifact["pullSecretName"]])
-    run_command(tap, timeout=300)
-    source = json.loads(run_command(kubectl + ["get", "packagesource", MANAGER, "-o", "json"]))
+        tap["spec"]["secretRef"] = artifact["pullSecretName"]
+    source_json = run_command(kubectl + ["get", "packagesource", MANAGER, "--ignore-not-found", "-o", "json"]).strip()
+    if not source_json:
+        run_command(kubectl + ["create", "--dry-run=server", "-f", "-"], body=tap)
+        run_command(kubectl + ["create", "-f", "-"], body=tap)
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline:
+            source_json = run_command(kubectl + ["get", "packagesource", MANAGER, "--ignore-not-found", "-o", "json"]).strip()
+            if source_json:
+                break
+            time.sleep(5)
+        else:
+            raise ApplyError("Tap did not materialize the manager PackageSource")
+    source = json.loads(source_json)
     source_ref = source["spec"]["sourceRef"]
     repository = json.loads(run_command(kubectl + ["-n", source_ref["namespace"], "get", "ocirepository",
                                                     source_ref["name"], "-o", "json"]))
     url, digest = artifact["reference"].rsplit("@", 1)
     if repository["spec"]["url"] != url or repository["spec"]["ref"].get("digest") != digest:
         raise ApplyError("Manager PackageSource is not pinned to the requested OCI digest")
+    run_command(kubectl + ["-n", source_ref["namespace"], "wait", "--for=condition=Ready",
+                           f"ocirepository/{source_ref['name']}", "--timeout=5m"], timeout=310)
+    run_command(kubectl + ["wait", "--for=condition=Ready", f"packagesource/{MANAGER}", "--timeout=5m"], timeout=310)
     current = run_command(kubectl + ["get", "package", MANAGER, "--ignore-not-found", "-o", "json"]).strip()
     if current:
         document = json.loads(current)
