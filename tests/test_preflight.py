@@ -17,11 +17,25 @@ DELIVERY = ROOT / "profiles" / "delivery" / "manager-laboratory.json"
 class PreflightTests(TestCase):
     def setUp(self) -> None:
         self.profile = load_profile(PROFILE)
-        self.delivery = DELIVERY
+        self.delivery = __import__("json").loads(DELIVERY.read_text())
+        self.delivery["manager"]["namespace"] = "cozy-modules-system"
+        self.delivery["manager"]["image"] = "registry.example.test/cozy-modules@sha256:" + "a" * 64
+        self.delivery["ingress"]["host"] = "modules.example.test"
+        self.delivery["auth"]["proxy"]["issuerURL"] = "https://keycloak.example.test/realms/cozy"
+        self.delivery["auth"]["proxy"]["internalIssuerURL"] = "https://keycloak.internal.test/realms/cozy"
+        self.delivery["package"] = {
+            "reference": "oci://ghcr.io/homelab-lm/cozy-modules@sha256:" + "b" * 64,
+            "pullSecretName": "cozy-modules-ghcr",
+        }
 
     def _write_profile(self, directory: Path, profile: dict) -> Path:
         target = directory / "profile.json"
         target.write_text(__import__("json").dumps(profile))
+        return target
+
+    def _write_delivery(self, directory: Path, delivery: dict | None = None) -> Path:
+        target = directory / "delivery.json"
+        target.write_text(__import__("json").dumps(delivery or self.delivery))
         return target
 
     def test_only_selected_modules_are_checked_for_required_markers(self) -> None:
@@ -31,29 +45,30 @@ class PreflightTests(TestCase):
         with self.subTest("all Secret metadata exists"):
             with patch("cozy_modules.preflight.secret_exists", return_value=True), patch(
                 "cozy_modules.preflight.secret_key_exists", return_value=True
-            ):
+            ), patch("cozy_modules.preflight.secret_type_matches", return_value=True):
                 import tempfile
 
                 with tempfile.TemporaryDirectory() as temporary:
-                    result = preflight(ROOT, self._write_profile(Path(temporary), profile), self.delivery)
+                    result = preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
         self.assertEqual(result["selectedModules"], ["ingress"])
         self.assertEqual(
             [item["name"] for item in result["secretReferences"]],
-            ["cozy-modules-admin", "cozy-modules-oauth2-proxy", "cozy-modules-oidc-client", "cozy-modules-registry-pull"],
+            ["cozy-modules-admin", "cozy-modules-oauth2-proxy", "cozy-modules-oidc-client", "cozy-modules-registry-pull", "cozy-modules-ghcr"],
         )
 
     def test_missing_secret_reports_namespace_and_name_without_reading_values(self) -> None:
         profile = deepcopy(self.profile)
-        profile["modules"] = {"velero": {"desired": "enabled"}}
-        profile["configuration"] = {"velero": profile["configuration"]["velero"]}
+        selected = ("ingress", "monitoring", "seaweedfs", "velero")
+        profile["modules"] = {module_id: {"desired": "enabled"} for module_id in selected}
+        profile["configuration"] = {module_id: profile["configuration"][module_id] for module_id in selected}
         with patch("cozy_modules.preflight.secret_exists", side_effect=lambda ref, _: ref["name"] != "cozy-backups-creds"), patch(
             "cozy_modules.preflight.secret_key_exists", return_value=True
-        ):
+        ), patch("cozy_modules.preflight.secret_type_matches", return_value=True):
             import tempfile
 
             with tempfile.TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "missing Secret cozy-velero/cozy-backups-creds"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self.delivery)
+                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
 
     def test_required_marker_fails_before_any_secret_query(self) -> None:
         profile = deepcopy(self.profile)
@@ -66,24 +81,56 @@ class PreflightTests(TestCase):
 
             with tempfile.TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(PreflightError, "set configuration.ingress.tenant.namespace"):
-                    preflight(ROOT, self._write_profile(Path(temporary), profile), self.delivery)
+                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
+        exists.assert_not_called()
+
+    def test_dependency_gap_fails_before_any_secret_query(self) -> None:
+        profile = deepcopy(self.profile)
+        profile["modules"] = {"velero": {"desired": "enabled"}}
+        profile["configuration"] = {"velero": profile["configuration"]["velero"]}
+        with patch("cozy_modules.preflight.secret_exists") as exists:
+            with __import__("tempfile").TemporaryDirectory() as temporary:
+                with self.assertRaisesRegex(PreflightError, "selected modules omit required dependency"):
+                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
         exists.assert_not_called()
 
     def test_embedded_delivery_profile_is_supported(self) -> None:
         profile = deepcopy(self.profile)
         profile["modules"] = {"ingress": {"desired": "enabled"}}
         profile["configuration"] = {"ingress": profile["configuration"]["ingress"]}
-        profile["delivery"] = __import__("json").loads(DELIVERY.read_text())
-        profile["delivery"]["manager"]["namespace"] = "cozy-modules-system"
+        profile["delivery"] = self.delivery
         with patch("cozy_modules.preflight.secret_exists", return_value=True), patch(
             "cozy_modules.preflight.secret_key_exists", return_value=True
-        ):
+        ), patch("cozy_modules.preflight.secret_type_matches", return_value=True):
             import tempfile
 
             with tempfile.TemporaryDirectory() as temporary:
                 result = preflight(ROOT, self._write_profile(Path(temporary), profile))
         self.assertEqual(result["deliveryProfile"], "embedded")
         self.assertEqual(result["secretReferences"][0]["namespace"], "cozy-modules-system")
+
+    def test_manager_delivery_requires_explicit_runtime_values(self) -> None:
+        profile = deepcopy(self.profile)
+        profile["modules"] = {"ingress": {"desired": "enabled"}}
+        profile["configuration"] = {"ingress": profile["configuration"]["ingress"]}
+        delivery = deepcopy(self.delivery)
+        delivery["manager"].pop("image")
+        delivery["auth"]["proxy"].pop("issuerURL")
+        with __import__("tempfile").TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(PreflightError, "delivery.manager.image") as error:
+                preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary), delivery))
+        self.assertIn("delivery.auth.proxy.issuerURL", str(error.exception))
+
+    def test_image_pull_secret_requires_type_and_data_key(self) -> None:
+        profile = deepcopy(self.profile)
+        profile["modules"] = {"ingress": {"desired": "enabled"}}
+        profile["configuration"] = {"ingress": profile["configuration"]["ingress"]}
+        with patch("cozy_modules.preflight.secret_exists", return_value=True), patch(
+            "cozy_modules.preflight.secret_key_exists", return_value=True
+        ), patch("cozy_modules.preflight.secret_type_matches", side_effect=lambda ref, _: ref["name"] != "cozy-modules-registry-pull"):
+            with __import__("tempfile").TemporaryDirectory() as temporary:
+                with self.assertRaisesRegex(PreflightError, "wrong Secret type cozy-modules-system/cozy-modules-registry-pull"):
+                    preflight(ROOT, self._write_profile(Path(temporary), profile), self._write_delivery(Path(temporary)))
 
     def test_secret_check_uses_metadata_jsonpath_only(self) -> None:
         from cozy_modules.preflight import secret_exists
@@ -95,6 +142,7 @@ class PreflightTests(TestCase):
         command = run.call_args.args[0]
         self.assertIn("jsonpath={.metadata.name}", command)
         self.assertNotIn("-o=json", command)
+        self.assertEqual(run.call_args.kwargs["timeout"], 10)
 
     def test_secret_key_check_only_returns_a_presence_sentinel(self) -> None:
         from cozy_modules.preflight import secret_key_exists
