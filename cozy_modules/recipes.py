@@ -17,6 +17,7 @@ OPERATION_KINDS = {
     "package-enable",
     "platform-package-merge-patch",
     "tenant-addon-config",
+    "tenant-create-if-requested",
     "tenant-merge-patch",
 }
 
@@ -244,12 +245,14 @@ def _wrong_types(value: Mapping[str, Any], schema: Mapping[str, Any], prefix: st
             errors.append(f"{path} must be an integer")
         elif descriptor == "number" and (not isinstance(item, (int, float)) or isinstance(item, bool)):
             errors.append(f"{path} must be a number")
+        elif descriptor == "boolean" and not isinstance(item, bool):
+            errors.append(f"{path} must be a boolean")
         elif isinstance(descriptor, str) and descriptor.startswith("array"):
             if not isinstance(item, list):
                 errors.append(f"{path} must be an array")
             elif not all(isinstance(entry, str) and entry for entry in item):
                 errors.append(f"{path} must contain non-empty strings")
-        elif isinstance(descriptor, str) and not descriptor.startswith(("integer", "number", "array")) and not isinstance(item, str):
+        elif isinstance(descriptor, str) and not descriptor.startswith(("integer", "number", "array", "boolean")) and not isinstance(item, str):
             errors.append(f"{path} must be a string")
     return errors
 
