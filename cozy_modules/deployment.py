@@ -102,6 +102,12 @@ def install_manager(profile: dict, kubeconfig: Path, *, execute: bool) -> dict:
                            "--timeout=10m"], timeout=610)
     run_command(kubectl + ["-n", NAMESPACE, "rollout", "status", "deployment/cozy-modules-manager",
                            "--timeout=5m"], timeout=310)
+    identity_resources = ["keycloakclients.v1.edp.epam.com/cozy-modules-manager"]
+    if profile["delivery"]["auth"].get("bootstrapUser", {}).get("enabled"):
+        identity_resources.append("keycloakrealmusers.v1.edp.epam.com/cozy-modules-bootstrap-user")
+    for identity_resource in identity_resources:
+        run_command(kubectl + ["-n", NAMESPACE, "wait", "--for=condition=Ready", identity_resource,
+                               "--timeout=5m"], timeout=310)
     release = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", "helmrelease", "manager", "-o", "json"]))
     deployment = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", "deployment",
                                                   "cozy-modules-manager", "-o", "json"]))
@@ -109,6 +115,6 @@ def install_manager(profile: dict, kubeconfig: Path, *, execute: bool) -> dict:
                  if container["name"] == "manager")
     if image != evidence["image"]:
         raise ApplyError("Running manager image does not match the pinned profile")
-    return dict(evidence, state="ready", helmRelease="manager",
+    return dict(evidence, state="ready", helmRelease="manager", identityResourcesReady=identity_resources,
                 chartVersion=release.get("status", {}).get("lastAttemptedRevision"),
                 readyReplicas=deployment.get("status", {}).get("readyReplicas", 0))
