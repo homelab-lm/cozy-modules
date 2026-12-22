@@ -306,6 +306,576 @@
       },
       "durationSeconds": 2060.071,
       "commandDurationSeconds": 2063.011
+    },
+    {
+      "date": "2026-12-22T17:29:19.475493+00:00",
+      "cozystackVersion": "1.8.0",
+      "mode": "execute",
+      "success": false,
+      "profile": "cleanroom",
+      "clusterApiServer": "https://10.0.91.150:6443",
+      "commit": "590279882901b243879d86f3b9d1c2a7dc0a3172",
+      "preflight": {
+        "ready": true,
+        "profile": "cleanroom",
+        "deliveryProfile": "embedded",
+        "selectedModules": [
+          "computeplane",
+          "etcd",
+          "gateway",
+          "hubble",
+          "ingress",
+          "keda",
+          "keycloak",
+          "monitoring",
+          "nfs-csi",
+          "opentelemetry",
+          "seaweedfs",
+          "velero"
+        ],
+        "secretReferences": [
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cleanroom-ca",
+            "key": "ca.crt"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-emergency",
+            "key": "password"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-ghcr",
+            "type": "kubernetes.io/dockerconfigjson",
+            "key": ".dockerconfigjson"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-oauth2-proxy",
+            "key": "cookie-secret"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-oidc-client",
+            "key": "client-secret-key"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-test-user",
+            "key": "password"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-tls",
+            "key": "tls.crt"
+          },
+          {
+            "namespace": "cozy-system",
+            "name": "cozy-modules-ghcr",
+            "type": "kubernetes.io/dockerconfigjson",
+            "key": ".dockerconfigjson"
+          },
+          {
+            "namespace": "cozy-velero",
+            "name": "cleanroom-backup-credentials",
+            "key": "cloud"
+          }
+        ],
+        "foundation": {
+          "ready": true,
+          "cozystackVersion": "1.8.0",
+          "checked": [
+            "ciliumClusterwideNetworkPolicyCRD",
+            "ciliumNetworkPolicyCRD",
+            "monitoringStorageClass",
+            "networkingPackage",
+            "packagesRepository",
+            "platformHelmRelease",
+            "platformPackage",
+            "tenant"
+          ],
+          "monitoringStorageClass": "replicated"
+        }
+      },
+      "native": {
+        "profile": "cleanroom",
+        "execute": true,
+        "mode": "execute",
+        "success": false,
+        "applied": [
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "35919",
+            "resultResourceVersion": "36904",
+            "module": "ingress",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "ingress"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "ingress"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "36914",
+            "resultResourceVersion": "40970",
+            "module": "monitoring",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "monitoring"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "monitoring"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "41038",
+            "resultResourceVersion": "61143",
+            "module": "etcd",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "etcd"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "etcd"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "61195",
+            "resultResourceVersion": "61885",
+            "module": "computeplane",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "computeplane"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "computeplane"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "61925",
+            "resultResourceVersion": "64620",
+            "module": "seaweedfs",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "seaweedfs",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "80317",
+            "resultResourceVersion": "93293",
+            "module": "nfs-csi",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-nfs-driver",
+                    "name": "nfs-driver",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "93316",
+            "resultResourceVersion": "96961",
+            "module": "velero",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-velero",
+                    "name": "velero",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "93365",
+            "resultResourceVersion": "96973",
+            "module": "gateway",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "name": "gateway",
+                    "namespace": "tenant-root",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "platform-package-merge-patch",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.networking"
+            },
+            "state": "applied",
+            "resourceVersion": "46724",
+            "resultResourceVersion": "97181",
+            "module": "hubble",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "name": "cilium",
+                    "namespace": "cozy-cilium",
+                    "condition": "Ready"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "name": "hubble-relay",
+                    "namespace": "cozy-cilium",
+                    "condition": "Available"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "name": "hubble-ui",
+                    "namespace": "cozy-cilium",
+                    "condition": "Available"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "96961",
+            "resultResourceVersion": "104887",
+            "module": "keycloak",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-configure"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-operator"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "platform-package-merge-patch",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "104887",
+            "resultResourceVersion": "104905",
+            "module": "keycloak",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-configure"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-operator"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-create-if-requested",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "name": "cleantracing",
+              "namespace": "tenant-root"
+            },
+            "state": "created",
+            "resultResourceVersion": "137570",
+            "module": "opentelemetry"
+          },
+          {
+            "kind": "monitoring-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Monitoring",
+              "namespace": "tenant-root",
+              "name": "monitoring"
+            },
+            "state": "applied",
+            "resourceVersion": "135796",
+            "resultResourceVersion": "137584",
+            "module": "opentelemetry"
+          }
+        ],
+        "skipped": [
+          {
+            "module": "nfs-csi",
+            "kind": "manifest-template",
+            "state": "manual",
+            "reason": "Review the NFS export ACL before creating this StorageClass."
+          },
+          {
+            "module": "velero",
+            "kind": "manifest-template",
+            "state": "manual",
+            "reason": "The credential secret is referenced, never rendered or stored here."
+          },
+          {
+            "module": "gateway",
+            "kind": "external-runbook",
+            "state": "manual",
+            "reason": "Gateway API CRDs and the existing platform attachment list are adopted. Review an explicit GatewayClass and attachment-list diff separately; this recipe never disables Gateway or replaces attachedNamespaces."
+          },
+          {
+            "module": "keycloak",
+            "kind": "external-runbook",
+            "state": "manual",
+            "reason": "Talos structured OIDC authentication and trusted root configuration must be verified on every control plane before platform OIDC is enabled."
+          }
+        ],
+        "disabledExternalRunbooks": [
+          "proxmox",
+          "runpod",
+          "ubuntu",
+          "vast-ai"
+        ],
+        "errors": [
+          {
+            "module": "opentelemetry",
+            "kind": "tenant-merge-patch",
+            "error": "Kubernetes rejected the resource-version guarded patch due to a conflict."
+          }
+        ]
+      },
+      "durationSeconds": 3608.124,
+      "commandDurationSeconds": 3610.629
     }
   ]
 }
