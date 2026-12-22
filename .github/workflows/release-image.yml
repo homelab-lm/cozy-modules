@@ -76,13 +76,20 @@ jobs:
           curl -fsSL https://github.com/cozystack/cozystack/releases/download/v1.8.0/cozypkg-linux-amd64.tar.gz -o "$RUNNER_TEMP/cozypkg.tar.gz"
           echo "$COZYPKG_SHA256  $RUNNER_TEMP/cozypkg.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/cozypkg.tar.gz" -C "$RUNNER_TEMP"
+      - name: Download pinned Flux artifact client
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/fluxcd/flux2/releases/download/v2.8.3/flux_2.8.3_linux_amd64.tar.gz -o "$RUNNER_TEMP/flux.tar.gz"
+          echo "e8b3f87ae73f37656af087cec1bd82ce9034860c2a5d427042d2ee9135fcc8bc  $RUNNER_TEMP/flux.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/flux.tar.gz" -C "$RUNNER_TEMP" flux
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Validate and publish the immutable package artifact
         id: package
         run: |
           set -euo pipefail
           python scripts/stage-package.py "$RUNNER_TEMP/release"
           "$RUNNER_TEMP/cozypkg" validate "$RUNNER_TEMP/release" --helm-lint
-          package_output=$("$RUNNER_TEMP/cozypkg" push "oci://ghcr.io/homelab-lm/cozy-modules:$RELEASE_TAG" --path "$RUNNER_TEMP/release" --source "https://github.com/homelab-lm/cozy-modules" --revision "$GITHUB_SHA" --helm-lint --reproducible)
+          package_output=$("$RUNNER_TEMP/cozypkg" push "oci://ghcr.io/homelab-lm/cozy-modules:$RELEASE_TAG" --path "$RUNNER_TEMP/release" --source "https://github.com/homelab-lm/cozy-modules" --revision "$GITHUB_SHA" --helm-lint --reproducible 2>&1)
           printf '%s\n' "$package_output"
           package_digest=$(printf '%s\n' "$package_output" | grep -Eo 'sha256:[a-f0-9]{64}' | tail -n 1)
           test -n "$package_digest"
