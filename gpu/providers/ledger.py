@@ -34,12 +34,17 @@ class Lease:
     deadline: str
     state: str
     resource_id: str | None
+    fingerprint: str
     error: str | None
 
 
 class BudgetLedger:
     def __init__(self, path: str | Path, campaign: str, policy: BudgetPolicy):
-        self.path, self.campaign, self.policy = Path(path), campaign, policy
+        if policy.campaign_cents <= 0 or any(not isinstance(value, int) or value <= 0 for value in policy.provider_cents.values()):
+            raise LedgerError("Budget caps must be positive integer cents.")
+        self.path, self.campaign, self.policy = Path(path).resolve(), campaign, policy
+        if self.path.is_symlink() or not self.campaign:
+            raise LedgerError("Ledger path and campaign must be safe.")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as db:
             db.execute("CREATE TABLE IF NOT EXISTS campaigns (campaign TEXT PRIMARY KEY, campaign_cents INTEGER NOT NULL, provider_cents TEXT NOT NULL)")
@@ -48,6 +53,9 @@ class BudgetLedger:
                 label TEXT NOT NULL, cents INTEGER NOT NULL, deadline TEXT NOT NULL,
                 state TEXT NOT NULL, resource_id TEXT, error TEXT,
                 PRIMARY KEY (campaign, key), UNIQUE (campaign, label))""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(leases)")}
+            if "fingerprint" not in columns:
+                db.execute("ALTER TABLE leases ADD COLUMN fingerprint TEXT NOT NULL DEFAULT ''")
             db.execute("INSERT OR IGNORE INTO campaigns VALUES (?, ?, ?)", (campaign, policy.campaign_cents, json.dumps(policy.provider_cents, sort_keys=True)))
             persisted = db.execute("SELECT campaign_cents, provider_cents FROM campaigns WHERE campaign = ?", (campaign,)).fetchone()
             if persisted[0] != policy.campaign_cents or json.loads(persisted[1]) != policy.provider_cents:
@@ -65,7 +73,7 @@ class BudgetLedger:
             raise LedgerError("Campaign does not exist in the ledger.")
         return cls(database, campaign, BudgetPolicy(int(row[0]), json.loads(row[1])))
 
-    def reserve(self, key: str, provider: str, cents: int, deadline: datetime) -> Lease:
+    def reserve(self, key: str, provider: str, cents: int, deadline: datetime, fingerprint: str = "") -> Lease:
         if not key or cents <= 0 or provider not in self.policy.provider_cents or deadline.tzinfo is None:
             raise LedgerError("Invalid reservation.")
         expires = deadline.astimezone(timezone.utc).isoformat()
@@ -73,7 +81,7 @@ class BudgetLedger:
             db.execute("BEGIN IMMEDIATE")
             current = self._get(db, key)
             if current:
-                if (current.provider, current.cents) != (provider, cents):
+                if (current.provider, current.cents, current.fingerprint) != (provider, cents, fingerprint):
                     raise LedgerError("Idempotency key conflicts with an existing reservation.")
                 return current
             campaign = self._total(db)
@@ -81,7 +89,7 @@ class BudgetLedger:
             if campaign + cents > self.policy.campaign_cents or provider_total + cents > self.policy.provider_cents[provider]:
                 raise LedgerError("Budget would be exceeded.")
             label = self._label(key)
-            db.execute("INSERT INTO leases VALUES (?, ?, ?, ?, ?, ?, 'reserved', NULL, NULL)", (self.campaign, key, provider, label, cents, expires))
+            db.execute("INSERT INTO leases (campaign, key, provider, label, cents, deadline, state, resource_id, error, fingerprint) VALUES (?, ?, ?, ?, ?, ?, 'reserved', NULL, NULL, ?)", (self.campaign, key, provider, label, cents, expires, fingerprint))
             return self._get(db, key)  # type: ignore[return-value]
 
     def submitted(self, key: str) -> Lease:
@@ -182,4 +190,4 @@ class BudgetLedger:
 
     @staticmethod
     def _row(row: sqlite3.Row) -> Lease:
-        return Lease(row["key"], row["provider"], row["label"], row["cents"], row["deadline"], row["state"], row["resource_id"], row["error"])
+        return Lease(row["key"], row["provider"], row["label"], row["cents"], row["deadline"], row["state"], row["resource_id"], row["fingerprint"], row["error"])

@@ -1,6 +1,6 @@
 enabled: false
 image:
-  repository: ghcr.io/homelab-lm/cozy-gpu-controller
+  repository: ""
   digest: ""
 schedule: "*/5 * * * *"
 database:

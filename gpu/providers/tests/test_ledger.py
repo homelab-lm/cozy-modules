@@ -77,7 +77,7 @@ class LedgerTests(unittest.TestCase):
         spec = RentalSpec("cozy-modules-user", "RTX", "image", 10, RentalLimits(0.5, 1, 30))
         lease = launch_vast(self.ledger, adapter, "request-1", {"id": 9, "dph_total": 0.1}, spec)
         self.assertEqual(lease.cents, reservation_cents(0.5, 30))
-        self.assertEqual(self.ledger.reserve("request-1", "vast", lease.cents, self.deadline).deadline, lease.deadline)
+        self.assertEqual(self.ledger.reserve("request-1", "vast", lease.cents, self.deadline, lease.fingerprint).deadline, lease.deadline)
 
     def test_cleanup_will_not_delete_prefix_only_match(self):
         lease = self.ledger.reserve("request-1", "vast", 500, datetime.now(timezone.utc) - timedelta(seconds=1))
