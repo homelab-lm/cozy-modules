@@ -1,13 +1,17 @@
-"""Private administrator UI, backed by the validated module inventory."""
+"""Private administrator UI with trusted-proxy identity and audit boundaries."""
 
-import base64
-import hmac
+from __future__ import annotations
+
 import json
+import logging
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
-from cozy_modules.catalog import CatalogError, kubectl_status, profile_plan, status_report, validate_catalog
+from cozy_modules.catalog import CatalogError, kubectl_status, load_profile, profile_plan, status_report, validate_catalog
+from ui.audit import AuditError, AuditLog
+from ui.auth import AuthConfig, AuthenticationError, AuthorizationError, Identity, authenticate
 from ui.operations import apply_change, prepare_change
 
 
@@ -32,18 +36,49 @@ def configure_in_cluster_client(destination=Path("/tmp/cozy-modules-kubeconfig")
     os.environ["KUBECONFIG"] = str(destination)
 
 
-class Handler(BaseHTTPRequestHandler):
-    def _auth(self):
-        expected = "Basic " + base64.b64encode(("admin:" + self.server.password).encode()).decode()
-        if hmac.compare_digest(self.headers.get("Authorization", "").encode(), expected.encode()):
-            return True
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Cozy Modules"')
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-        return False
+def load_evidence(root: Path) -> dict[str, list[dict[str, object]]]:
+    try:
+        from cozy_modules.evidence import load_evidence as normalized_evidence
+    except ImportError:
+        return {}
+    return normalized_evidence(root)
 
-    def _send(self, payload, status=200, content_type="application/json"):
+
+def module_evidence(root: Path, module_id: str, observed: dict[str, object], records: dict[str, list[dict[str, object]]]) -> list[dict[str, object]]:
+    try:
+        from cozy_modules.evidence import evidence_for as normalized_evidence
+    except ImportError:
+        return records.get(module_id, [])
+    try:
+        return normalized_evidence(root, module_id, observed=observed)
+    except TypeError:
+        return normalized_evidence(root, module_id)
+
+
+def desired_state(profile: dict | None, module_id: str) -> dict[str, str]:
+    if not profile:
+        return {"state": "unconfigured", "profile": "none"}
+    setting = profile["modules"].get(module_id, {})
+    return {"state": setting.get("desired", "unconfigured"), "profile": profile["id"]}
+
+
+def validate_bind(auth_config: AuthConfig, address: str) -> None:
+    if auth_config.mode == "trusted-proxy" and address not in {"127.0.0.1", "::1", "localhost"}:
+        raise AuthenticationError("Trusted-proxy mode requires a loopback manager bind")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _identity(self) -> Identity | None:
+        config = getattr(self.server, "auth_config", AuthConfig("basic-emergency", "cozystack-cluster-admin", self.server.password))
+        try:
+            return authenticate(self.headers, config, self.client_address[0])
+        except AuthenticationError as error:
+            self._send({"error": str(error)}, 401, basic_challenge=config.mode == "basic-emergency")
+        except AuthorizationError as error:
+            self._send({"error": str(error)}, 403)
+        return None
+
+    def _send(self, payload, status=200, content_type="application/json", basic_challenge=False):
         body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -51,34 +86,59 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        if basic_challenge:
+            self.send_header("WWW-Authenticate", 'Basic realm="Cozy Modules Emergency"')
         self.end_headers()
         self.wfile.write(body)
+
+    def _record(self, identity: Identity, action: str, operation: str, outcome: str, module: str | None, resource_version: str | None) -> None:
+        audit = getattr(self.server, "audit", AuditLog())
+        audit.record(principal=identity.principal, auth_mode=identity.mode, action=action, operation=operation, outcome=outcome, module=module, resource_version=resource_version)
 
     def do_GET(self):
         if self.path == "/health":
             self._send({"status": "ok"})
             return
-        if not self._auth():
+        identity = self._identity()
+        if identity is None:
             return
         try:
-            if self.path == "/":
+            path = urlsplit(self.path)
+            if path.path == "/":
                 self._send((ROOT / "ui" / "index.html").read_bytes(), content_type="text/html; charset=utf-8")
-            elif self.path == "/api/modules":
+            elif path.path == "/api/modules":
                 modules = self.server.modules
-                observed = {m["id"]: m for m in status_report(modules, kubectl_status(modules))}
-                evidence = getattr(self.server, "evidence", {})
-                self._send([dict(m.data, observed=observed[m.id], testResult=evidence.get(m.id)) for m in modules.values()])
+                observed = {item["id"]: item for item in status_report(modules, kubectl_status(modules))}
+                evidence = load_evidence(ROOT)
+                profile = getattr(self.server, "profile", None)
+                self._send([
+                    dict(
+                        module.data,
+                        desired=desired_state(profile, module.id),
+                        observed=observed[module.id],
+                        evidence=module_evidence(ROOT, module.id, observed[module.id], evidence),
+                        recipe={"activation": module.data["activation"], "dependencies": module.dependencies, "verification": module.data["verification"]},
+                    )
+                    for module in modules.values()
+                ])
+            elif path.path == "/api/audit":
+                limit = int(parse_qs(path.query).get("limit", ["100"])[0])
+                self._send({"records": self.server.audit.export(limit), "storage": "stdout-and-optional-file"})
             else:
                 self._send({"error": "Not found"}, 404)
-        except (CatalogError, RuntimeError, OSError):
-            self._send({"error": "Unable to read module status"}, 503)
+        except (AuditError, CatalogError, OSError, ValueError):
+            self._send({"error": "Unable to read administrator data"}, 503)
 
     def do_POST(self):
-        if not self._auth():
+        identity = self._identity()
+        if identity is None:
             return
         if self.headers.get("X-Cozy-Action") != "admin" or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             self._send({"error": "Invalid administrative request"}, 403)
             return
+        module = None
+        resource_version = None
+        operation = "unknown"
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 4096:
@@ -90,41 +150,71 @@ class Handler(BaseHTTPRequestHandler):
             plan = profile_plan(self.server.modules, profile, operation)
             if operation == "enable":
                 dependencies = {item["id"] for item in plan["changes"]} - {module.id}
-                if dependencies:
-                    records = {key: self.server.modules[key] for key in dependencies}
-                    observed = kubectl_status(records)["modules"]
-                    waiting = sorted(key for key in dependencies if observed.get(key, {}).get("healthy") is not True)
-                    if waiting:
-                        plan["blockers"].append("Dependencies not confirmed ready: " + ", ".join(waiting))
-                        plan["safeToApply"] = False
+                records = {key: self.server.modules[key] for key in dependencies}
+                observed = kubectl_status(records)["modules"] if records else {}
+                waiting = sorted(key for key in dependencies if observed.get(key, {}).get("healthy") is not True)
+                if waiting:
+                    plan["blockers"].append("Dependencies not confirmed ready: " + ", ".join(waiting))
+                    plan["safeToApply"] = False
+            change = prepare_change(module, operation)
+            resource_version = change.get("patch", {}).get("metadata", {}).get("resourceVersion")
             if self.path == "/api/plan":
-                self._send({"plan": plan, "change": prepare_change(module, operation)})
-            elif self.path == "/api/apply":
-                if not plan["safeToApply"]:
-                    raise ValueError("Module dependencies are not ready")
-                result = apply_change(module, operation, data["revision"])
-                self.log_message("Accepted module action: %s %s", operation, module.id)
-                self._send(result)
-            else:
+                outcome = "ready" if plan["safeToApply"] and change["runnable"] else "blocked"
+                self._record(identity, "plan", operation, outcome, module.id, resource_version)
+                self._send({"plan": plan, "change": change})
+                return
+            if self.path != "/api/apply":
                 self._send({"error": "Not found"}, 404)
-        except (KeyError, TypeError, ValueError, CatalogError) as error:
-            self._send({"error": str(error)}, 400)
+                return
+            if not plan["safeToApply"] or not change["runnable"]:
+                self._record(identity, "apply", operation, "blocked", module.id, resource_version)
+                self._send({"error": "Module change requires further review"}, 400)
+                return
+            self._record(identity, "apply", operation, "requested", module.id, resource_version)
+            result = apply_change(module, operation, data["revision"])
+            try:
+                self._record(identity, "apply", operation, "succeeded", module.id, result.get("resourceVersion"))
+            except AuditError:
+                result["auditWarning"] = "The change completed but success audit storage was unavailable"
+            self._send(result)
+        except AuditError:
+            self._send({"error": "Audit recording is unavailable"}, 503)
+        except (KeyError, TypeError, ValueError, CatalogError):
+            if module is not None:
+                try:
+                    self._record(identity, "plan" if self.path == "/api/plan" else "apply", operation, "failed", module.id, resource_version)
+                except AuditError:
+                    pass
+            self._send({"error": "The administrative action was rejected"}, 400)
         except (RuntimeError, OSError):
+            try:
+                self._record(identity, "apply", operation, "failed", module.id if module else None, resource_version)
+            except AuditError:
+                pass
             self._send({"error": "The requested change could not be completed"}, 503)
 
 
 def main():
-    password = os.environ.get("COZY_MODULES_PASSWORD", "")
-    if len(password) < 24:
-        raise SystemExit("COZY_MODULES_PASSWORD must contain at least 24 characters")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    try:
+        auth_config = AuthConfig.from_environment()
+    except AuthenticationError as error:
+        raise SystemExit(str(error)) from None
     configure_in_cluster_client()
     address = os.environ.get("COZY_MODULES_BIND", "0.0.0.0")
+    try:
+        validate_bind(auth_config, address)
+    except AuthenticationError as error:
+        raise SystemExit(str(error)) from None
     port = int(os.environ.get("COZY_MODULES_PORT", "8080"))
+    audit_path = os.environ.get("COZY_MODULES_AUDIT_PATH")
     server = ThreadingHTTPServer((address, port), Handler)
-    server.password = password
-    server.modules = validate_catalog(ROOT)
-    evidence_file = ROOT / "verification.json"
-    server.evidence = json.loads(evidence_file.read_text()).get("modules", {}) if evidence_file.is_file() else {}
+    server.auth_config = auth_config
+    server.password = auth_config.basic_password
+    server.audit = AuditLog(Path(audit_path)) if audit_path else AuditLog()
+    profile_path = Path(os.environ.get("COZY_MODULES_PROFILE", ROOT / "profiles" / "laboratory.json"))
+    server.profile = load_profile(profile_path)
+    server.modules = validate_catalog(ROOT, profile_path)
     server.serve_forever()
 
 

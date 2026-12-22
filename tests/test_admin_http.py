@@ -45,6 +45,7 @@ class AdminHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             self.request("/api/modules", authenticated=False)
         self.assertEqual(error.exception.code, 401)
+        self.assertEqual(error.exception.headers["WWW-Authenticate"], 'Basic realm="Cozy Modules Emergency"')
         error.exception.close()
         with patch("ui.server.kubectl_status", return_value={"modules": {}}):
             with self.request("/api/modules") as response:
