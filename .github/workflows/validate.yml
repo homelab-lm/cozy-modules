@@ -46,6 +46,9 @@ jobs:
           helm template cozy-modules packages/manager --namespace cozy-modules-system --values packages/manager/values-ci.yaml > /tmp/cozy-modules-manager.yaml
           grep -q 'COZY_MODULES_AUTH_MODE' /tmp/cozy-modules-manager.yaml
           grep -q 'readOnlyRootFilesystem: true' /tmp/cozy-modules-manager.yaml
+          grep -q 'tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token' /tmp/cozy-modules-manager.yaml
+          grep -q 'nginx.ingress.kubernetes.io/proxy-buffer-size:' /tmp/cozy-modules-manager.yaml
+          test "$(grep -c 'name: KUBECONFIG' /tmp/cozy-modules-manager.yaml)" -eq 2
       - name: Build offline manager runtime for the lab architecture
         run: |
           docker buildx build --platform linux/amd64 --load --tag cozy-modules-manager:ci .
