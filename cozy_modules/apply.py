@@ -17,6 +17,14 @@ from .recipes import render_recipe
 class ApplyError(RuntimeError):
     """A native recipe operation cannot be safely applied."""
 
+    def __init__(self, message: str, *, evidence: list[dict[str, Any]] | None = None):
+        super().__init__(message)
+        self.evidence = evidence or []
+
+
+class ConflictError(ApplyError):
+    """A resource-version guard rejected a patch."""
+
 
 class KubernetesClient(Protocol):
     def read(self, target: Mapping[str, Any]) -> dict[str, Any] | None: ...
@@ -57,7 +65,7 @@ class KubectlClient:
             raise ApplyError("Kubernetes patch failed or timed out.") from error
         if result.returncode:
             if "conflict" in result.stderr.lower():
-                raise ApplyError("Kubernetes rejected the resource-version guarded patch due to a conflict.")
+                raise ConflictError("Kubernetes rejected the resource-version guarded patch due to a conflict.")
             raise ApplyError("Kubernetes rejected the resource-version guarded patch.")
         try:
             response = json.loads(result.stdout)
@@ -94,10 +102,17 @@ class KubectlClient:
 
     def wait_target(self, target: Mapping[str, Any]) -> dict[str, Any]:
         deadline = time.monotonic() + self.timeout_seconds
+        previous_version: str | None = None
         while time.monotonic() < deadline:
             current = self.read(target)
             if current is not None:
-                return current
+                conditions = current.get("status", {}).get("conditions", [])
+                if any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions):
+                    return current
+                version = current.get("metadata", {}).get("resourceVersion")
+                if isinstance(version, str) and version == previous_version:
+                    return current
+                previous_version = version if isinstance(version, str) else None
             time.sleep(2)
         raise ApplyError("Dependent native target did not appear.")
 
@@ -163,7 +178,12 @@ def apply_profile(
                 )
                 result = _apply_operation(kubernetes, modules[module_id], operation, execute, created_target=created_target)
             except (ApplyError, RuntimeError) as error:
-                errors.append({"module": module_id, "kind": operation.get("kind"), "error": str(error)})
+                errors.append({
+                    "module": module_id,
+                    "kind": operation.get("kind"),
+                    "error": str(error),
+                    "attempts": getattr(error, "evidence", []),
+                })
                 return _result(profile, execute, applied, skipped, errors, modules)
             result["module"] = module_id
             applied.append(result)
@@ -208,19 +228,48 @@ def _apply_operation(
         current = client.wait_target(target)
     if not isinstance(current, dict):
         raise ApplyError("Native operation target is absent.")
-    patch = _patch_for(operation, current)
-    if patch is None:
-        return {"kind": operation["kind"], "target": target, "state": "in-sync"}
-    response = client.merge_patch(target, patch)
-    if response is None:
-        raise ApplyError("Kubernetes did not return the patched resource.")
-    return {
-        "kind": operation["kind"],
-        "target": target,
-        "state": "applied" if execute else "dry-run",
-        "resourceVersion": current["metadata"]["resourceVersion"],
-        "resultResourceVersion": response.get("metadata", {}).get("resourceVersion"),
-    }
+    original = copy.deepcopy(current)
+    attempts: list[dict[str, Any]] = []
+    for attempt in range(1, 4):
+        patch = _patch_for(operation, current)
+        if patch is None:
+            return {
+                "kind": operation["kind"],
+                "target": target,
+                "state": "in-sync",
+                "attempts": attempts,
+            }
+        attempts.append({"attempt": attempt, "resourceVersion": current["metadata"]["resourceVersion"]})
+        try:
+            response = client.merge_patch(target, patch)
+        except ConflictError as error:
+            attempts[-1]["outcome"] = "conflict"
+            try:
+                current = _read_current(client, target)
+            except ApplyError as read_error:
+                raise ApplyError(str(read_error), evidence=attempts) from read_error
+            divergent = _divergent_paths(original, current, operation)
+            if divergent:
+                raise ApplyError(
+                    "Concurrent update changed a field managed by this operation: " + ", ".join(divergent),
+                    evidence=attempts,
+                ) from error
+            if attempt == 3:
+                raise ApplyError("Resource-version conflict retry limit reached.", evidence=attempts) from error
+            time.sleep(0.05 * attempt)
+            continue
+        if response is None:
+            raise ApplyError("Kubernetes did not return the patched resource.", evidence=attempts)
+        attempts[-1]["outcome"] = "patched"
+        return {
+            "kind": operation["kind"],
+            "target": target,
+            "state": "applied" if execute else "dry-run",
+            "resourceVersion": current["metadata"]["resourceVersion"],
+            "resultResourceVersion": response.get("metadata", {}).get("resourceVersion"),
+            "attempts": attempts,
+        }
+    raise ApplyError("Unexpected conflict recovery exit.", evidence=attempts)
 
 
 def _create_tenant_if_requested(
@@ -241,6 +290,8 @@ def _create_tenant_if_requested(
     response = client.create(manifest)
     if response is None:
         raise ApplyError("Kubernetes did not return the created Tenant.")
+    if execute:
+        client.wait_target(target)
     return {
         "kind": operation["kind"],
         "target": target,
@@ -332,6 +383,44 @@ def _matches(current: Any, desired: Any) -> bool:
     if isinstance(desired, Mapping):
         return isinstance(current, Mapping) and all(_matches(current.get(key), value) for key, value in desired.items())
     return current == desired
+
+
+_ABSENT = object()
+
+
+def _value_at(value: Any, path: str) -> Any:
+    current = value
+    for part in path.split("."):
+        if not isinstance(current, Mapping) or part not in current:
+            return _ABSENT
+        current = current[part]
+    return current
+
+
+def _desired_leaves(value: Any, prefix: str = "") -> list[tuple[str, Any]]:
+    if isinstance(value, Mapping) and value:
+        return [
+            leaf
+            for key, child in value.items()
+            for leaf in _desired_leaves(child, f"{prefix}.{key}" if prefix else key)
+        ]
+    return [(prefix, value)]
+
+
+def _divergent_paths(
+    original: Mapping[str, Any], current: Mapping[str, Any], operation: Mapping[str, Any]
+) -> list[str]:
+    if operation.get("ensureListContains"):
+        return []
+    desired = operation.get("mergePatch")
+    if not isinstance(desired, Mapping):
+        return []
+    return [
+        path
+        for path, desired_value in _desired_leaves(desired)
+        if _value_at(current, path) != _value_at(original, path)
+        and _value_at(current, path) != desired_value
+    ]
 
 
 def _skipped(module_id: str, operation: Mapping[str, Any]) -> dict[str, Any]:

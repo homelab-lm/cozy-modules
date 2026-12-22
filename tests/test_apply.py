@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from cozy_modules.apply import ApplyError, KubectlClient, apply_profile
+from cozy_modules.apply import ApplyError, ConflictError, KubectlClient, apply_profile
 from cozy_modules.catalog import load_profile
 
 
@@ -166,7 +166,7 @@ class ApplyTests(unittest.TestCase):
         result = apply_profile(ROOT, profile, execute=True, client=FailingClient(self.resources))
         self.assertFalse(result["success"])
         self.assertEqual(result["applied"][0]["module"], "ingress")
-        self.assertEqual(result["errors"], [{"module": "etcd", "kind": "tenant-merge-patch", "error": "conflict"}])
+        self.assertEqual(result["errors"], [{"module": "etcd", "kind": "tenant-merge-patch", "error": "conflict", "attempts": []}])
 
     def test_module_readiness_waits_after_all_module_operations(self):
         profile = copy.deepcopy(self.profile)
@@ -244,6 +244,55 @@ class ApplyTests(unittest.TestCase):
             with self.assertRaisesRegex(ApplyError, "due to a conflict"):
                 client.merge_patch(target, {"metadata": {"resourceVersion": "7"}})
         self.assertEqual(run.call_count, 1)
+
+    def test_conflict_retries_after_only_status_metadata_changes(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["etcd"]["desired"] = "enabled"
+
+        class ConflictOnce(Client):
+            conflicted = False
+
+            def merge_patch(self, target, patch):
+                if not self.conflicted:
+                    self.conflicted = True
+                    current = self.resources[self._key(target)]
+                    current["status"] = {"observedGeneration": 1}
+                    current["metadata"]["resourceVersion"] = "2"
+                    raise ConflictError("simulated conflict")
+                return super().merge_patch(target, patch)
+
+        client = ConflictOnce(self.resources)
+        result = apply_profile(ROOT, profile, execute=True, client=client)
+        self.assertTrue(result["success"])
+        attempts = result["applied"][0]["attempts"]
+        self.assertEqual([item["outcome"] for item in attempts], ["conflict", "patched"])
+        self.assertTrue(self.resources[("apps.cozystack.io/v1alpha1", "Tenant", "root", "tenant-root")]["spec"]["etcd"])
+
+    def test_conflict_rejects_divergent_managed_spec_field(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["monitoring"]["desired"] = "enabled"
+        profile["modules"]["hubble"]["desired"] = "enabled"
+
+        class DivergentClient(Client):
+            conflicted = False
+
+            def merge_patch(self, target, patch):
+                if target["name"] == "cozystack.networking" and not self.conflicted:
+                    self.conflicted = True
+                    current = self.resources[self._key(target)]
+                    current["spec"]["components"]["cilium"]["values"]["cilium"] = {"hubble": {"enabled": False}}
+                    current["metadata"]["resourceVersion"] = "2"
+                    raise ConflictError("simulated conflict")
+                return super().merge_patch(target, patch)
+
+        result = apply_profile(ROOT, profile, execute=True, client=DivergentClient(self.resources))
+        self.assertFalse(result["success"])
+        self.assertIn("managed by this operation", result["errors"][0]["error"])
+        self.assertEqual(result["errors"][0]["attempts"][0]["outcome"], "conflict")
 
 
 if __name__ == "__main__":
