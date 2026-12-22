@@ -1,0 +1,97 @@
+"""Install the pinned manager package after native recipe reconciliation."""
+from __future__ import annotations
+
+import copy
+import json
+import subprocess
+import time
+from pathlib import Path
+
+from .apply import ApplyError
+
+MANAGER = "homelab.cozy-modules"
+NAMESPACE = "cozy-modules-system"
+
+
+def run_command(command: list[str], *, body: dict | None = None, timeout: int = 30) -> str:
+    try:
+        result = subprocess.run(command, input=json.dumps(body) if body is not None else None,
+                                capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ApplyError(f"{command[0]} failed or timed out") from exc
+    if result.returncode:
+        raise ApplyError(f"{command[0]} operation failed (exit {result.returncode})")
+    return result.stdout
+
+
+def assert_cluster(profile: dict, kubeconfig: Path) -> None:
+    actual = run_command(["kubectl", "--kubeconfig", str(kubeconfig), "config", "view", "--minify",
+                          "-o", "jsonpath={.clusters[0].cluster.server}"]).strip()
+    if not profile.get("clusterApiServer") or profile["clusterApiServer"] != actual:
+        raise ApplyError("Profile clusterApiServer must match the explicit kubeconfig endpoint")
+
+
+def manager_manifest(profile: dict) -> dict:
+    values = copy.deepcopy(profile["delivery"])
+    values.pop("package")
+    values["manager"].pop("namespace", None)
+    values["manager"]["profile"] = profile["id"]
+    values["manager"]["profileData"] = profile
+    return {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "metadata": {"name": MANAGER},
+            "spec": {"variant": "default", "components": {"manager": {"values": values}}}}
+
+
+def install_manager(profile: dict, kubeconfig: Path, cozypkg: str, *, execute: bool) -> dict:
+    manifest = manager_manifest(profile)
+    artifact = profile["delivery"]["package"]
+    evidence = {"state": "planned", "package": MANAGER, "reference": artifact["reference"],
+                "image": profile["delivery"]["manager"]["image"], "namespace": NAMESPACE}
+    if not execute:
+        return evidence
+    kubectl = ["kubectl", "--kubeconfig", str(kubeconfig)]
+    tap = [cozypkg, "tap", artifact["reference"], "--kubeconfig", str(kubeconfig)]
+    if artifact.get("pullSecretName"):
+        tap.extend(["--secret", artifact["pullSecretName"]])
+    run_command(tap, timeout=300)
+    source = json.loads(run_command(kubectl + ["get", "packagesource", MANAGER, "-o", "json"]))
+    source_ref = source["spec"]["sourceRef"]
+    repository = json.loads(run_command(kubectl + ["-n", source_ref["namespace"], "get", "ocirepository",
+                                                    source_ref["name"], "-o", "json"]))
+    url, digest = artifact["reference"].rsplit("@", 1)
+    if repository["spec"]["url"] != url or repository["spec"]["ref"].get("digest") != digest:
+        raise ApplyError("Manager PackageSource is not pinned to the requested OCI digest")
+    current = run_command(kubectl + ["get", "package", MANAGER, "--ignore-not-found", "-o", "json"]).strip()
+    if current:
+        document = json.loads(current)
+        if document.get("spec") != manifest["spec"]:
+            patch = {"metadata": {"resourceVersion": document["metadata"]["resourceVersion"]}, "spec": manifest["spec"]}
+            arguments = kubectl + ["patch", "package", MANAGER, "--type=merge", "-p", json.dumps(patch)]
+            run_command(arguments + ["--dry-run=server"])
+            run_command(arguments)
+    else:
+        run_command(kubectl + ["create", "--dry-run=server", "-f", "-"], body=manifest)
+        run_command(kubectl + ["create", "-f", "-"], body=manifest)
+    run_command(kubectl + ["wait", "--for=condition=Ready", f"package/{MANAGER}", "--timeout=10m"], timeout=610)
+    deadline = time.monotonic() + 600
+    while time.monotonic() < deadline:
+        release = run_command(kubectl + ["-n", NAMESPACE, "get", "helmrelease", "manager",
+                                         "--ignore-not-found", "-o", "json"]).strip()
+        if release:
+            break
+        time.sleep(5)
+    else:
+        raise ApplyError("Manager HelmRelease was not created")
+    run_command(kubectl + ["-n", NAMESPACE, "wait", "--for=condition=Ready", "helmrelease/manager",
+                           "--timeout=10m"], timeout=610)
+    run_command(kubectl + ["-n", NAMESPACE, "rollout", "status", "deployment/cozy-modules-manager",
+                           "--timeout=5m"], timeout=310)
+    release = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", "helmrelease", "manager", "-o", "json"]))
+    deployment = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", "deployment",
+                                                  "cozy-modules-manager", "-o", "json"]))
+    image = next(container["image"] for container in deployment["spec"]["template"]["spec"]["containers"]
+                 if container["name"] == "manager")
+    if image != evidence["image"]:
+        raise ApplyError("Running manager image does not match the pinned profile")
+    return dict(evidence, state="ready", helmRelease="manager",
+                chartVersion=release.get("status", {}).get("lastAttemptedRevision"),
+                readyReplicas=deployment.get("status", {}).get("readyReplicas", 0))
