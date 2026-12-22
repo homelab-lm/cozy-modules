@@ -20,6 +20,7 @@ class PreflightTests(TestCase):
         self.delivery = __import__("json").loads(DELIVERY.read_text())
         self.delivery["manager"]["namespace"] = "cozy-modules-system"
         self.delivery["manager"]["image"] = "registry.example.test/cozy-modules@sha256:" + "a" * 64
+        self.delivery["manager"]["imagePullSecrets"] = [{"name": "cozy-modules-registry-pull"}]
         self.delivery["ingress"]["host"] = "modules.example.test"
         self.delivery["ingress"]["tlsSecretName"] = "modules-tls"
         self.delivery["auth"]["proxy"]["issuerURL"] = "https://keycloak.example.test/realms/cozy"
