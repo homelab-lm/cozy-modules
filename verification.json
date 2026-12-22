@@ -1681,5 +1681,379 @@
       },
       "overallAcceptance": false
     }
+  ],
+  "readOnlyFollowUps": [
+    {
+      "observedAt": "2026-12-22T19:19:44.285638+00:00",
+      "scope": "read-only follow-up after recovery; not cleanroom acceptance",
+      "helmReleases": {
+        "total": 129,
+        "ready": 117
+      },
+      "pvcs": {
+        "total": 36,
+        "bound": 36
+      },
+      "native": {
+        "ingress": {
+          "state": "enabled",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "enabled",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant",
+                "namespace": "tenant-root",
+                "name": "root",
+                "field": "ingress"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant-module",
+                "namespace": "tenant-root",
+                "name": "ingress"
+              }
+            }
+          ]
+        },
+        "monitoring": {
+          "state": "enabled",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "enabled",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant",
+                "namespace": "tenant-root",
+                "name": "root",
+                "field": "monitoring"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant-module",
+                "namespace": "tenant-root",
+                "name": "monitoring"
+              }
+            }
+          ]
+        },
+        "etcd": {
+          "state": "enabled",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "enabled",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant",
+                "namespace": "tenant-root",
+                "name": "root",
+                "field": "etcd"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant-module",
+                "namespace": "tenant-root",
+                "name": "etcd"
+              }
+            }
+          ]
+        },
+        "computeplane": {
+          "state": "enabled",
+          "healthy": false,
+          "evidence": [
+            {
+              "state": "enabled",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant",
+                "namespace": "tenant-root",
+                "name": "root",
+                "field": "computeplane"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant-module",
+                "namespace": "tenant-root",
+                "name": "computeplane",
+                "condition": "Ready"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "computeplane",
+                "namespace": "tenant-root",
+                "name": "computeplane",
+                "condition": "WorkloadsReady"
+              }
+            },
+            {
+              "state": "unready",
+              "healthy": false,
+              "probe": {
+                "kind": "deployment",
+                "namespace": "tenant-root",
+                "name": "computeplane-cluster",
+                "condition": "Available"
+              }
+            },
+            {
+              "state": "unready",
+              "healthy": false,
+              "probe": {
+                "kind": "helm-release",
+                "namespace": "tenant-root",
+                "name": "computeplane-cluster-cilium",
+                "condition": "Ready"
+              }
+            }
+          ]
+        },
+        "seaweedfs": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant-module",
+                "namespace": "tenant-root",
+                "name": "seaweedfs",
+                "condition": "Ready"
+              }
+            }
+          ]
+        },
+        "nfs-csi": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "namespace": "cozy-nfs-driver",
+                "name": "nfs-driver",
+                "condition": "Ready"
+              }
+            }
+          ]
+        },
+        "velero": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "namespace": "cozy-velero",
+                "name": "velero",
+                "condition": "Ready"
+              }
+            }
+          ]
+        },
+        "gateway": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "tenant-module",
+                "name": "gateway",
+                "namespace": "tenant-root",
+                "condition": "Ready"
+              }
+            }
+          ]
+        },
+        "hubble": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "name": "cilium",
+                "namespace": "cozy-cilium",
+                "condition": "Ready"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "deployment",
+                "name": "hubble-relay",
+                "namespace": "cozy-cilium",
+                "condition": "Available"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "deployment",
+                "name": "hubble-ui",
+                "namespace": "cozy-cilium",
+                "condition": "Available"
+              }
+            }
+          ]
+        },
+        "keycloak": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "namespace": "cozy-keycloak",
+                "name": "keycloak"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "namespace": "cozy-keycloak",
+                "name": "keycloak-configure"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "deployment",
+                "namespace": "cozy-keycloak",
+                "name": "keycloak-operator"
+              }
+            }
+          ]
+        },
+        "opentelemetry": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "name": "monitoring",
+                "namespace": "tenant-root",
+                "condition": "Ready"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "deployment",
+                "name": "otel-traces",
+                "namespace": "tenant-root",
+                "condition": "Available"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "stateful-set",
+                "name": "vtstorage-generic",
+                "namespace": "tenant-root",
+                "condition": "Ready"
+              }
+            }
+          ]
+        },
+        "keda": {
+          "state": "present",
+          "healthy": true,
+          "evidence": [
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "package",
+                "name": "cozystack.keda",
+                "condition": "Ready"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "helm-release",
+                "namespace": "cozy-keda",
+                "name": "keda",
+                "condition": "Ready"
+              }
+            },
+            {
+              "state": "ready",
+              "healthy": true,
+              "probe": {
+                "kind": "deployment",
+                "namespace": "cozy-keda",
+                "name": "keda-operator",
+                "condition": "Available"
+              }
+            }
+          ]
+        }
+      },
+      "childHelmReleases": [
+        {
+          "name": "info",
+          "ready": true
+        },
+        {
+          "name": "monitoring",
+          "ready": false
+        },
+        {
+          "name": "monitoring-system",
+          "ready": false
+        }
+      ],
+      "login": {
+        "success": true,
+        "verifiedAt": "2026-12-22T19:19:50.455542+00:00",
+        "identityURL": "https://modules.cozy-modules-clean.10-0-91-154.nip.io/api/identity",
+        "loginHost": "keycloak.cozy-modules-clean.10-0-91-154.nip.io",
+        "principal": "cleanroom-admin",
+        "authMode": "trusted-proxy",
+        "status": 200
+      }
+    }
   ]
 }

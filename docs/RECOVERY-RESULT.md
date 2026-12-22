@@ -99,3 +99,7 @@ Final allocated capacity is 36 vCPU, 72 GiB configured RAM, 180 GiB system disks
 Before the rolling CPU change, the manager login succeeded with HTTP 200. After reboot, an explicit bounded login check timed out; the manager returned 302 and the Keycloak issuer route returned 503 while its pods were restarting. The cluster is left powered on, with no further recovery mutations requested.
 
 Final evidence: `final-snapshot.json`, `manager-login-after-cpu.json`, `cpu-readiness-blocker.txt`, `workflow-publication-final-candidate.json` and `profile-next.json`.
+
+## Read-only follow-up after rolling recovery
+
+At 2026-12-22T19:19:44Z, the retry cluster had 3/3 Ready nodes at 12 vCPU each, 117/129 Ready HelmReleases, and 36/36 Bound PVCs. The manager login was verified again at 19:19:50Z with HTTP 200 and principal `cleanroom-admin`. ComputePlane remains unhealthy under the stronger native probes and the `cleantracing` child Monitoring releases are not Ready. No infrastructure changes were made for this follow-up. The two failed measured cleanroom executions remain the acceptance result.
