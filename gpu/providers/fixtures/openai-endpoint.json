@@ -1,0 +1,7 @@
+{
+  "provider": "vast-ai",
+  "baseUrl": "https://replace-with-provider-endpoint/v1",
+  "model": "replace-with-serving-model",
+  "credentialFile": "private-file-outside-repository",
+  "contract": "openai-chat-completions"
+}
