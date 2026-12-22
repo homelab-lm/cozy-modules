@@ -26,9 +26,10 @@ def stage(destination):
         target = catalog / source.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    recipes = ROOT / "recipes"
-    if recipes.is_dir():
-        shutil.copytree(recipes, catalog / "recipes", dirs_exist_ok=True)
+    for directory in ("recipes", "profiles", "schemas"):
+        source = ROOT / directory
+        if source.is_dir():
+            shutil.copytree(source, catalog / directory, dirs_exist_ok=True)
     if (ROOT / "verification.json").is_file():
         shutil.copy2(ROOT / "verification.json", catalog / "verification.json")
     return destination

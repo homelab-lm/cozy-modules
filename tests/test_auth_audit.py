@@ -73,7 +73,7 @@ class AuditTests(unittest.TestCase):
         )
         change = {"runnable": True, "revision": "preview", "patch": {"metadata": {"resourceVersion": "7"}}}
         try:
-            with patch("ui.server.prepare_change", return_value=change), patch("ui.server.apply_change") as apply:
+            with patch("ui.server.kubectl_status", return_value={"modules": {"etcd": {"state": "disabled", "healthy": None}}}), patch("ui.server.prepare_change", return_value=change), patch("ui.server.apply_change") as apply:
                 with self.assertRaises(HTTPError) as error:
                     urlopen(request, timeout=5)
                 self.assertEqual(error.exception.code, 503)
@@ -100,7 +100,7 @@ class AuditTests(unittest.TestCase):
             )
             change = {"runnable": True, "revision": "fresh", "patch": {"metadata": {"resourceVersion": "7"}}}
             try:
-                with patch("ui.server.prepare_change", return_value=change), patch("ui.server.apply_change", side_effect=ValueError("stale")):
+                with patch("ui.server.kubectl_status", return_value={"modules": {"etcd": {"state": "disabled", "healthy": None}}}), patch("ui.server.prepare_change", return_value=change), patch("ui.server.apply_change", side_effect=ValueError("stale")):
                     with self.assertRaises(HTTPError) as error:
                         urlopen(request, timeout=5)
                     self.assertEqual(error.exception.code, 400)

@@ -9,10 +9,11 @@ spec:
     post.logout.redirect.uris: +
   clientAuthenticatorType: client-secret
   clientId: {{ .Values.auth.proxy.clientId | quote }}
-  defaultClientScopes: [groups]
+  defaultClientScopes: [profile, email, groups]
   directAccess: false
   enabled: true
   fullScopeAllowed: false
+  serviceAccount: false
   name: cozy-modules-manager
   realmRef:
     kind: ClusterKeycloakRealm

@@ -292,7 +292,7 @@ def profile_plan(
         "changes": items,
         "targets": items,
         "blockers": blockers,
-        "safeToApply": bool(observed is not None)
+        "safeToApply": operation == "enable" and bool(observed is not None)
         and not blockers
         and all(item["decision"] in {"no-op", "actionable"} for item in items),
         "note": (
@@ -309,17 +309,19 @@ def _plan_target(module: Module, operation: str, observed: Any, blocked: bool) -
     if module.data["activation"]["kind"] in {"adopted", "external"}:
         return {"observation": "manual", "decision": "manual", "observed": observed}
     if not isinstance(observed, Mapping):
-        return {"observation": "unobserved", "decision": "actionable", "observed": None}
+        return {"observation": "unobserved", "decision": "blocked", "observed": None}
     state, healthy = observed.get("state", "unknown"), observed.get("healthy")
     if state == "error":
         return {"observation": "error", "decision": "blocked", "observed": dict(observed)}
-    if state in {"unknown", "invalid-probe"}:
+    if state in {"unknown", "invalid-probe", "manual-probe"} or (operation == "enable" and state == "unconfigured"):
         return {"observation": "unknown", "decision": "blocked", "observed": dict(observed)}
     if operation == "enable":
         if state in {"enabled", "present"} and healthy is True:
             return {"observation": "in-sync", "decision": "no-op", "observed": dict(observed)}
         if state == "enabling":
             return {"observation": "drift", "decision": "no-op", "observed": dict(observed)}
+        if state in {"enabled", "present"}:
+            return {"observation": "drift", "decision": "blocked", "observed": dict(observed)}
     elif state in {"disabled", "unconfigured"}:
         return {"observation": "in-sync", "decision": "no-op", "observed": dict(observed)}
     return {"observation": "drift", "decision": "actionable", "observed": dict(observed)}

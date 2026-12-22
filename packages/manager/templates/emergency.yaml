@@ -16,6 +16,10 @@ spec:
         app.kubernetes.io/name: cozy-modules-emergency
     spec:
       serviceAccountName: cozy-modules-manager
+      {{- with .Values.manager.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.manager.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -39,6 +43,10 @@ spec:
                   key: {{ .Values.auth.emergency.passwordKey }}
             - name: HOME
               value: /tmp
+            - name: COZY_MODULES_PROFILE
+              value: {{ printf "/app/profiles/%s.json" .Values.manager.profile | quote }}
+            - name: COZY_MODULES_DASHBOARD_URL
+              value: {{ .Values.manager.dashboardURL | quote }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -76,4 +84,15 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cozy-modules-emergency
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cozy-modules-emergency
+  policyTypes: [Ingress]
+  ingress: []
 {{- end }}
