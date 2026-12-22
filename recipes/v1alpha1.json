@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "v1alpha1",
+  "recipes": [
+    {
+      "schemaVersion": "v1alpha1", "id": "ingress", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"tenant": {"namespace": "string", "name": "string"}},
+      "requiredConfiguration": ["tenant.namespace", "tenant.name"],
+      "operations": [{"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "tenant.namespace", "nameFrom": "tenant.name"}, "mergePatch": {"spec": {"ingress": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Wait for the generated TenantModule Ready condition.", "Probe an existing HTTPS route and certificate without migrating traffic."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "monitoring", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"tenant": {"namespace": "string", "name": "string"}, "storageClass": "string"},
+      "requiredConfiguration": ["tenant.namespace", "tenant.name", "storageClass"],
+      "operations": [{"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "tenant.namespace", "nameFrom": "tenant.name"}, "mergePatch": {"spec": {"monitoring": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Wait for generated Monitoring and HelmReleases Ready.", "Read one tenant metric and one tenant log through the tenant-scoped UI."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "etcd", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"tenant": {"namespace": "string", "name": "string"}},
+      "requiredConfiguration": ["tenant.namespace", "tenant.name"],
+      "operations": [{"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "tenant.namespace", "nameFrom": "tenant.name"}, "mergePatch": {"spec": {"etcd": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Wait for the tenant Etcd resource and members to be Ready.", "Perform one TLS-authenticated disposable key put/get/delete without recording values."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "computeplane", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"tenant": {"namespace": "string", "name": "string"}, "testWorkerCount": "integer"},
+      "requiredConfiguration": ["tenant.namespace", "tenant.name", "testWorkerCount"],
+      "operations": [{"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "tenant.namespace", "nameFrom": "tenant.name"}, "mergePatch": {"spec": {"computeplane": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Wait for the generated ComputePlane control plane Ready.", "Create and remove a separately named worker/workload fixture; verify convergence after cleanup."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "seaweedfs", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"tenant": {"namespace": "string", "name": "string"}, "bucketPrefix": "string"},
+      "requiredConfiguration": ["tenant.namespace", "tenant.name", "bucketPrefix"],
+      "operations": [{"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "tenant.namespace", "nameFrom": "tenant.name"}, "mergePatch": {"spec": {"seaweedfs": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Wait for the generated tenant object-storage module Ready.", "Use a unique test bucket for put/list/get/delete and verify endpoint TLS."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "nfs-csi", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"nfs": {"server": "IPv4 or DNS name", "export": "absolute export path"}, "storageClass": "string"},
+      "requiredConfiguration": ["nfs.server", "nfs.export", "storageClass"],
+      "operations": [{"kind": "package-enable", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "ensureListContains": {"path": "spec.components.platform.values.bundles.enabledPackages", "values": ["cozystack.nfs-driver"]}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "manifest-template", "manual": true, "reason": "Review the NFS export ACL before creating this StorageClass.", "manifestTemplate": {"apiVersion": "storage.k8s.io/v1", "kind": "StorageClass", "metadata": {"nameFrom": "storageClass"}, "provisioner": "nfs.csi.k8s.io", "parameters": {"serverFrom": "nfs.server", "shareFrom": "nfs.export"}, "mountOptions": ["nfsvers=4.1"]}}],
+      "verification": ["Verify the NFS export is reachable from CSI nodes before a StorageClass is created.", "Mount one RWX PVC in two non-root pods and compare a shared payload checksum."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "velero", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"backupStorage": {"name": "string", "bucket": "string", "endpoint": "HTTPS URL", "credentialSecretRef": "secret reference only"}, "restoreNamespace": "string"},
+      "requiredConfiguration": ["backupStorage.name", "backupStorage.bucket", "backupStorage.endpoint", "backupStorage.credentialSecretRef", "restoreNamespace"],
+      "operations": [{"kind": "package-enable", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "ensureListContains": {"path": "spec.components.platform.values.bundles.enabledPackages", "values": ["cozystack.velero"]}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "manifest-template", "manual": true, "reason": "The credential secret is referenced, never rendered or stored here.", "manifestTemplate": {"apiVersion": "velero.io/v1", "kind": "BackupStorageLocation", "metadata": {"nameFrom": "backupStorage.name", "namespace": "cozy-velero"}, "spec": {"provider": "aws", "objectStorage": {"bucketFrom": "backupStorage.bucket"}, "config": {"s3UrlFrom": "backupStorage.endpoint"}, "credential": {"nameFrom": "backupStorage.credentialSecretRef", "key": "cloud"}}}}],
+      "verification": ["Confirm BackupStorageLocation Available.", "Back up a disposable namespace and PVC, restore to the configured new namespace, and compare checksum."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "gateway", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"tenant": {"namespace": "string", "name": "string"}, "gatewayClass": "string", "attachedNamespaces": "array of namespaces"},
+      "requiredConfiguration": ["tenant.namespace", "tenant.name", "gatewayClass", "attachedNamespaces"],
+      "operations": [{"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "tenant.namespace", "nameFrom": "tenant.name"}, "mergePatch": {"spec": {"gateway": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "external-runbook", "manual": true, "reason": "Gateway API CRDs and the existing platform attachment list are adopted. Review an explicit GatewayClass and attachment-list diff separately; this recipe never disables Gateway or replaces attachedNamespaces."}],
+      "verification": ["Verify the TenantGateway, Gateway Programmed condition, assigned service address, TLS route, and an inherited-route allow/deny boundary."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "hubble", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"clusterDomain": "string", "metrics": "array of approved Cilium metric names", "privacyReview": "approved reference"},
+      "requiredConfiguration": ["clusterDomain", "metrics", "privacyReview"],
+      "operations": [{"kind": "platform-package-merge-patch", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.networking"}, "mergePatchTemplate": {"spec": {"components": {"cilium": {"values": {"cilium": {"hubble": {"enabled": true, "relay": {"enabled": true}, "ui": {"enabled": true}, "metrics": {"enabledFrom": "metrics"}, "peerService": {"clusterDomainFrom": "clusterDomain"}}}}}}}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Verify Cilium, Relay, UI and the selected metric scrape.", "Generate isolated allowed and denied traffic and inspect Grafana flow/drop evidence."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "keycloak", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"oidc": {"issuer": "HTTPS issuer URL", "realm": "string", "clientId": "string", "keycloakInternalUrl": "HTTPS service URL", "emergencyAccessRef": "private runbook reference"}},
+      "requiredConfiguration": ["oidc.issuer", "oidc.realm", "oidc.clientId", "oidc.keycloakInternalUrl", "oidc.emergencyAccessRef"],
+      "operations": [{"kind": "package-enable", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "ensureListContains": {"path": "spec.components.platform.values.bundles.enabledPackages", "values": ["cozystack.keycloak", "cozystack.keycloak-operator"]}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "platform-package-merge-patch", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "mergePatchTemplate": {"spec": {"components": {"platform": {"values": {"authentication": {"oidc": {"enabled": true, "keycloakInternalUrlFrom": "oidc.keycloakInternalUrl"}}}}}}}, "apply": "coordinator-window"}, {"kind": "external-runbook", "manual": true, "reason": "Talos structured OIDC authentication and trusted root configuration must be verified on every control plane before platform OIDC is enabled."}],
+      "verification": ["Verify Keycloak packages, realm configuration, browser dashboard sign-in, API authorization, denied tenant access, logout, and emergency access."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "opentelemetry", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"rootMonitoring": {"namespace": "string", "name": "string"}, "storage": {"className": "string", "size": "quantity"}, "samplingPercentage": "integer", "childTenant": {"namespace": "string", "name": "string"}},
+      "requiredConfiguration": ["rootMonitoring.namespace", "rootMonitoring.name", "storage.className", "storage.size", "samplingPercentage", "childTenant.namespace", "childTenant.name"],
+      "operations": [{"kind": "monitoring-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Monitoring", "namespaceFrom": "rootMonitoring.namespace", "nameFrom": "rootMonitoring.name"}, "mergePatchTemplate": {"spec": {"tracingCentralHost": true, "tracingStorages": [{"name": "generic", "storageClassNameFrom": "storage.className", "sizeFrom": "storage.size"}], "tracingCollector": {"samplingPercentageFrom": "samplingPercentage"}}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "tenant-merge-patch", "target": {"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant", "namespaceFrom": "childTenant.namespace", "nameFrom": "childTenant.name"}, "mergePatch": {"spec": {"monitoring": true, "tracingCentral": true}}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Verify root trace storage and vmauth before enabling the child tenant.", "Send a redacted OTLP trace and prove tenant-scoped retrieval plus cross-tenant denial."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "keda", "version": "1.8.0", "lifecycle": "native",
+      "configuration": {"testNamespace": "string", "triggerKind": "string"},
+      "requiredConfiguration": ["testNamespace", "triggerKind"],
+      "operations": [{"kind": "package-enable", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "ensureListContains": {"path": "spec.components.platform.values.bundles.enabledPackages", "values": ["cozystack.keda"]}, "concurrency": "resourceVersion", "apply": "coordinator-window"}],
+      "verification": ["Use a disposable ScaledObject and trigger source to prove scale from zero, positive replicas, and scale down."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "knative", "version": "1.24.2", "lifecycle": "adopted",
+      "configuration": {"namespace": "string", "ingressClass": "string"},
+      "requiredConfiguration": ["namespace", "ingressClass"],
+      "operations": [{"kind": "adopted-inventory", "target": {"namespaceFrom": "namespace", "resources": ["services.serving.knative.dev", "revisions.serving.knative.dev", "routes.serving.knative.dev"]}, "reason": "The lab controller is adopted; this recipe must not replace or uninstall it."}],
+      "verification": ["Create a disposable Knative Service, request it through the selected ingress, and observe scale-to-zero."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "kserve", "version": "0.21.0", "lifecycle": "adopted",
+      "configuration": {"namespace": "string", "runtime": "string", "executionMode": "Standard"},
+      "requiredConfiguration": ["namespace", "runtime", "executionMode"],
+      "operations": [{"kind": "adopted-inventory", "target": {"namespaceFrom": "namespace", "resources": ["inferenceservices.serving.kserve.io", "servingruntimes.serving.kserve.io"]}, "reason": "The lab controller is adopted; CPU and GPU service readiness are separate evidence."}],
+      "verification": ["Run an isolated CPU inference request. Do not report GPU inference without an allocatable GPU."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "bootbox", "version": "1.8.0", "lifecycle": "manual",
+      "configuration": {"provisioning": {"vlan": "isolated L2 identifier", "machineInventoryRef": "private asset record", "dhcpScope": "reserved range"}},
+      "requiredConfiguration": ["provisioning.vlan", "provisioning.machineInventoryRef", "provisioning.dhcpScope"],
+      "operations": [{"kind": "package-enable", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "ensureListContains": {"path": "spec.components.platform.values.bundles.enabledPackages", "values": ["cozystack.bootbox"]}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "external-runbook", "manual": true, "reason": "DHCP and PXE may run only on an isolated L2 with one identified test MAC; this recipe never creates a shared-network DHCP scope."}],
+      "verification": ["Verify one reserved physical UEFI client receives its expected lease and boot script; retain MAC/serial only in private evidence."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "nvidia-gpu-operator", "version": "1.8.0", "lifecycle": "manual",
+      "configuration": {"variant": "default|vgpu|container", "nodeSelector": "dedicated GPU node selector", "gpuOwnershipRef": "private hardware decision"},
+      "requiredConfiguration": ["variant", "nodeSelector", "gpuOwnershipRef"], "exclusiveConfiguration": {"path": "variant", "values": ["default", "vgpu", "container"]},
+      "operations": [{"kind": "package-enable", "target": {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, "ensureListContains": {"path": "spec.components.platform.values.bundles.enabledPackages", "values": ["cozystack.gpu-operator"]}, "concurrency": "resourceVersion", "apply": "coordinator-window"}, {"kind": "external-runbook", "manual": true, "reason": "Select exactly one ownership variant for identified dedicated GPUs; this recipe never assigns a GPU or installs a driver."}],
+      "verification": ["Verify the chosen node advertises allocatable GPU resources and run a CUDA fixture in that ownership mode."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "hami", "version": "1.8.0", "lifecycle": "manual",
+      "configuration": {"tenantKubernetesRef": "Kubernetes application reference", "gpuOperatorVariant": "default", "quotaPolicyRef": "approved policy reference"},
+      "requiredConfiguration": ["tenantKubernetesRef", "gpuOperatorVariant", "quotaPolicyRef"], "exclusiveConfiguration": {"path": "gpuOperatorVariant", "values": ["default"]},
+      "operations": [{"kind": "tenant-addon-config", "manual": true, "target": {"applicationRefFrom": "tenantKubernetesRef"}, "package": "cozystack.hami", "reason": "HAMi is a tenant Kubernetes add-on and is intentionally incompatible with container-mode GPU ownership."}],
+      "verification": ["Run two tenant pods with distinct fractional memory/compute quotas on one allocatable GPU."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "cozystack-baremetal", "version": "1.8.0", "lifecycle": "manual",
+      "configuration": {"gpuHostInventoryRef": "private asset record", "ownershipMode": "default|vgpu|container", "maintenanceWindowRef": "approved window"},
+      "requiredConfiguration": ["gpuHostInventoryRef", "ownershipMode", "maintenanceWindowRef"], "exclusiveConfiguration": {"path": "ownershipMode", "values": ["default", "vgpu", "container"]},
+      "operations": [{"kind": "external-runbook", "manual": true, "reason": "Dedicated physical host, IOMMU inventory, driver path, and one ownership mode are prerequisites; no generic hardware configuration is rendered."}],
+      "verification": ["Inventory PCI/IOMMU, prove ownership, then verify the selected CUDA workload path."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "vast-ai", "version": "v1", "lifecycle": "external",
+      "configuration": {"credentialRef": "external secret reference", "maximumBudgetUsd": "number", "terminationPolicy": "stop-and-destroy", "label": "string"},
+      "requiredConfiguration": ["credentialRef", "maximumBudgetUsd", "terminationPolicy", "label"],
+      "operations": [{"kind": "external-runbook", "manual": true, "reason": "Provider API credentials and paid instance creation remain outside Cozystack; render only a capped, labeled test policy."}],
+      "verification": ["Record selected offer, GPU proof, budget, and verified termination. Do not expose provider credentials."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "runpod", "version": "v1", "lifecycle": "external",
+      "configuration": {"credentialRef": "external secret reference", "maximumBudgetUsd": "number", "terminationPolicy": "stop-and-destroy", "label": "string"},
+      "requiredConfiguration": ["credentialRef", "maximumBudgetUsd", "terminationPolicy", "label"],
+      "operations": [{"kind": "external-runbook", "manual": true, "reason": "Provider API credentials and paid Pod creation remain outside Cozystack; render only a capped, labeled test policy."}],
+      "verification": ["Record selected Pod, CUDA proof, budget, and verified termination. Do not expose provider credentials."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "ubuntu", "version": "1.8.0", "lifecycle": "external",
+      "configuration": {"hostInventoryRef": "private asset record", "mode": "inference-endpoint|generic-worker", "networkPolicyRef": "approved policy reference"},
+      "requiredConfiguration": ["hostInventoryRef", "mode", "networkPolicyRef"], "exclusiveConfiguration": {"path": "mode", "values": ["inference-endpoint", "generic-worker"]},
+      "operations": [{"kind": "external-runbook", "manual": true, "reason": "Ubuntu host lifecycle and cluster membership are external to Cozystack and require an identified host."}],
+      "verification": ["Verify driver, container CUDA, authenticated endpoint or approved worker networking, and restart behavior."]
+    },
+    {
+      "schemaVersion": "v1alpha1", "id": "proxmox", "version": "8.x", "lifecycle": "external",
+      "configuration": {"hostInventoryRef": "private asset record", "guestRef": "VM or CT reference", "mode": "vm-pci-passthrough|ct-device-policy"},
+      "requiredConfiguration": ["hostInventoryRef", "guestRef", "mode"], "exclusiveConfiguration": {"path": "mode", "values": ["vm-pci-passthrough", "ct-device-policy"]},
+      "operations": [{"kind": "external-runbook", "manual": true, "reason": "Proxmox IOMMU, VM/CT device access, and guest lifecycle are external; no host or guest mutation is created by this recipe."}],
+      "verification": ["Verify IOMMU, guest GPU visibility, CUDA inference, and restart behavior for the selected guest path."]
+    }
+  ]
+}
