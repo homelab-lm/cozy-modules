@@ -110,7 +110,7 @@ class KubectlClient:
                 if any(item.get("type") == "Ready" and item.get("status") == "True" for item in conditions):
                     return current
                 version = current.get("metadata", {}).get("resourceVersion")
-                if isinstance(version, str) and version == previous_version:
+                if target.get("kind") != "Tenant" and isinstance(version, str) and version == previous_version:
                     return current
                 previous_version = version if isinstance(version, str) else None
             time.sleep(2)
@@ -256,7 +256,7 @@ def _apply_operation(
                 ) from error
             if attempt == 3:
                 raise ApplyError("Resource-version conflict retry limit reached.", evidence=attempts) from error
-            time.sleep(0.05 * attempt)
+            time.sleep(0.25 * attempt)
             continue
         if response is None:
             raise ApplyError("Kubernetes did not return the patched resource.", evidence=attempts)

@@ -78,6 +78,13 @@ def resource(api, kind, name, namespace=None, **spec):
 
 
 class ApplyTests(unittest.TestCase):
+    def test_new_tenant_waits_for_ready_not_just_stable_version(self):
+        client = KubectlClient(execute=True)
+        pending = {"metadata": {"resourceVersion": "1"}, "status": {"conditions": []}}
+        ready = {"metadata": {"resourceVersion": "2"}, "status": {"conditions": [{"type": "Ready", "status": "True"}]}}
+        with patch.object(client, "read", side_effect=[pending, pending, ready]), patch("cozy_modules.apply.time.sleep"):
+            self.assertEqual(client.wait_target({"kind": "Tenant"}), ready)
+
     def setUp(self):
         self.profile = load_profile(ROOT / "profiles/laboratory.json")
         self.resources = dict([
