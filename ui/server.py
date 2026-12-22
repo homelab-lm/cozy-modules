@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from cozy_modules.catalog import CatalogError, kubectl_status, load_profile, profile_plan, status_report, validate_catalog
+from cozy_modules.catalog import CatalogError, dependency_order, kubectl_status, load_profile, profile_plan, status_report, validate_catalog
 from cozy_modules.evidence import evaluate_evidence, load_evidence
 from cozy_modules.reconcile import plan_recipe_drift
 from ui.audit import AuditError, AuditLog
@@ -150,11 +150,12 @@ class Handler(BaseHTTPRequestHandler):
             module = self.server.modules[data["module"]]
             operation = data["operation"]
             profile = {"id": "admin", "modules": {module.id: {"desired": "enabled" if operation == "enable" else "disabled"}}}
-            plan = profile_plan(self.server.modules, profile, operation)
+            targets = dependency_order(self.server.modules, [module.id]) if operation == "enable" else [module.id]
+            observations = kubectl_status({key: self.server.modules[key] for key in targets})
+            plan = profile_plan(self.server.modules, profile, operation, observations, live=True)
             if operation == "enable":
-                dependencies = {item["id"] for item in plan["changes"]} - {module.id}
-                records = {key: self.server.modules[key] for key in dependencies}
-                observed = kubectl_status(records)["modules"] if records else {}
+                dependencies = set(targets) - {module.id}
+                observed = observations["modules"]
                 waiting = sorted(key for key in dependencies if observed.get(key, {}).get("healthy") is not True)
                 if waiting:
                     plan["blockers"].append("Dependencies not confirmed ready: " + ", ".join(waiting))

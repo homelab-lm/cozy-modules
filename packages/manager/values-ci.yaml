@@ -1,0 +1,11 @@
+manager:
+  image: example.invalid/cozy-modules-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  dashboardURL: https://dashboard.example.invalid
+auth:
+  proxy:
+    image: example.invalid/oauth2-proxy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    issuerURL: https://keycloak.example.invalid/realms/cozy
+    redirectURL: https://modules.example.invalid/oauth2/callback
+ingress:
+  host: modules.example.invalid
+  tlsSecretName: modules-tls

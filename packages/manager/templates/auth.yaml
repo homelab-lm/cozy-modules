@@ -1,0 +1,27 @@
+{{- if .Values.auth.proxy.enabled }}
+apiVersion: v1.edp.epam.com/v1
+kind: KeycloakClient
+metadata:
+  name: cozy-modules-manager
+spec:
+  advancedProtocolMappers: true
+  attributes:
+    post.logout.redirect.uris: +
+  clientAuthenticatorType: client-secret
+  clientId: {{ .Values.auth.proxy.clientId | quote }}
+  defaultClientScopes: [profile, email, groups]
+  directAccess: false
+  enabled: true
+  fullScopeAllowed: false
+  serviceAccount: false
+  name: cozy-modules-manager
+  realmRef:
+    kind: ClusterKeycloakRealm
+    name: keycloakrealm-cozy
+  redirectUris:
+    - {{ printf "https://%s/oauth2/callback" .Values.ingress.host | quote }}
+  secret: {{ printf "$%s:%s" .Values.auth.proxy.clientSecretName .Values.auth.proxy.clientSecretKey | quote }}
+  standardFlowEnabled: true
+  webOrigins: [{{ printf "https://%s" .Values.ingress.host | quote }}]
+  webUrl: {{ printf "https://%s" .Values.ingress.host | quote }}
+{{- end }}

@@ -1,0 +1,98 @@
+{{- if .Values.auth.emergency.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cozy-modules-emergency
+  labels:
+    app.kubernetes.io/name: cozy-modules-emergency
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cozy-modules-emergency
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cozy-modules-emergency
+    spec:
+      serviceAccountName: cozy-modules-manager
+      {{- with .Values.manager.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.manager.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: {{ .Values.manager.image | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: COZY_MODULES_AUTH_MODE
+              value: basic-emergency
+            - name: COZY_MODULES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.emergency.existingSecret }}
+                  key: {{ .Values.auth.emergency.passwordKey }}
+            - name: HOME
+              value: /tmp
+            - name: COZY_MODULES_PROFILE
+              value: {{ printf "/app/profiles/%s.json" .Values.manager.profile | quote }}
+            - name: COZY_MODULES_DASHBOARD_URL
+              value: {{ .Values.manager.dashboardURL | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: cache
+              mountPath: /tmp
+      volumes:
+        - name: cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cozy-modules-emergency
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: cozy-modules-emergency
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cozy-modules-emergency
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cozy-modules-emergency
+  policyTypes: [Ingress]
+  ingress: []
+{{- end }}

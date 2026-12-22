@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Install pinned runtime dependencies
+        run: python -m pip install --require-hashes --requirement requirements.lock
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Run GPU provider tests
@@ -27,7 +29,7 @@ jobs:
       - name: Validate repository catalog
         run: python -m cozy_modules validate --catalog . --profile profiles/laboratory.json
       - name: Validate staged OCI package
-        if: ${{ hashFiles('ui/server.py') != '' && hashFiles('core/*/module.json') != '' }}
+        if: ${{ hashFiles('packages/manager/Chart.yaml') != '' && hashFiles('core/*/module.json') != '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -37,4 +39,15 @@ jobs:
           tar -xzf "$work/cozypkg.tar.gz" -C "$work"
           python scripts/stage-package.py "$work/release"
           "$work/cozypkg" validate "$work/release" --helm-lint
-          python -m cozy_modules validate --catalog "$work/release/packages/manager/bundle"
+          python -m cozy_modules validate --catalog "$work/release/catalog"
+      - name: Render the protected manager chart
+        run: |
+          helm lint packages/manager --values packages/manager/values-ci.yaml
+          helm template cozy-modules packages/manager --namespace cozy-modules-system --values packages/manager/values-ci.yaml > /tmp/cozy-modules-manager.yaml
+          grep -q 'COZY_MODULES_AUTH_MODE' /tmp/cozy-modules-manager.yaml
+          grep -q 'readOnlyRootFilesystem: true' /tmp/cozy-modules-manager.yaml
+      - name: Build offline manager runtime for the lab architecture
+        run: |
+          docker buildx build --platform linux/amd64 --load --tag cozy-modules-manager:ci .
+          docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint python cozy-modules-manager:ci -c 'import jsonschema; from cozy_modules.catalog import load_profile, validate_catalog; from cozy_modules.recipes import validate_recipes; from pathlib import Path; root=Path("/app"); profile=load_profile(root / "profiles/laboratory.json"); modules=validate_catalog(root, root / "profiles/laboratory.json"); validate_recipes(root, modules, profile)'
+          docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint kubectl cozy-modules-manager:ci version --client

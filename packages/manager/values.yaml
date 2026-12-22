@@ -1,8 +1,40 @@
-image: docker.io/library/python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
-kubectl:
-  version: v1.36.5
-  sha256: 33bc88a24c3b09cf55bfd59e6ca977881b61fc3f25ab65bc80c65b430248648e
-authSecret: cozy-modules-admin
+manager:
+  image: example.invalid/cozy-modules-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  imagePullSecrets: []
+  adminGroup: cozystack-cluster-admin
+  dashboardURL: ""
+  profile: laboratory
+  nodeSelector: {}
+  audit:
+    existingClaim: ""
+    storageClass: replicated
+    size: 1Gi
+auth:
+  proxy:
+    enabled: true
+    image: quay.io/oauth2-proxy/oauth2-proxy@sha256:01da265f8e371e6d3043b97829e171f3e4d53f9dc3817be15fb4fc29c92fe2a6
+    clientId: cozy-modules-manager
+    issuerURL: https://keycloak.example.invalid/realms/cozy
+    internalIssuerURL: http://keycloak-http.cozy-keycloak.svc:8080/realms/cozy
+    clientSecretName: cozy-modules-oidc-client
+    clientSecretKey: client-secret-key
+    cookieSecretName: cozy-modules-oauth2-proxy
+    cookieSecretKey: cookie-secret
+    trustedProxyCIDRs: []
+    selector:
+      app.kubernetes.io/name: oauth2-proxy
+  emergency:
+    enabled: true
+    existingSecret: cozy-modules-emergency
+    passwordKey: password
+ingress:
+  enabled: true
+  className: tenant-root
+  host: modules.example.invalid
+  tlsSecretName: ""
+  controllerSelector:
+    app.kubernetes.io/name: ingress-nginx
+    app.kubernetes.io/component: controller
 resources:
   requests:
     cpu: 50m

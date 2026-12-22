@@ -1,0 +1,22 @@
+{{- if .Values.auth.proxy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cozy-modules-manager
+spec:
+  podSelector:
+    matchLabels:
+      app: cozy-modules-manager
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tenant-root
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.ingress.controllerSelector | nindent 14 }}
+      ports:
+        - port: 4180
+          protocol: TCP
+{{- end }}
