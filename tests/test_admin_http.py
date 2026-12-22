@@ -64,6 +64,19 @@ class AdminHTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 400)
         error.exception.close()
 
+    def test_identity_and_configuration_require_authentication(self):
+        with self.request("/api/identity") as response:
+            self.assertEqual(json.load(response)["principal"], "emergency-admin")
+        self.server.profile = {"id": "laboratory", "modules": {"vast-ai": {"desired": "enabled"}}}
+        with self.assertRaises(HTTPError) as error:
+            self.request("/api/configuration?module=vast-ai", authenticated=False)
+        self.assertEqual(error.exception.code, 401)
+        error.exception.close()
+        with patch("ui.server.plan_recipe_drift", return_value={"state": "manual", "differences": []}) as compare:
+            with self.request("/api/configuration?module=vast-ai") as response:
+                self.assertEqual(json.load(response)["state"], "manual")
+            compare.assert_called_once()
+
 
 class InClusterClientTests(unittest.TestCase):
     def test_config_uses_rotating_mounted_token_file(self):

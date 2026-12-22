@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from cozy_modules.catalog import CatalogError, kubectl_status, load_profile, profile_plan, status_report, validate_catalog
+from cozy_modules.evidence import evaluate_evidence, load_evidence
+from cozy_modules.reconcile import plan_recipe_drift
 from ui.audit import AuditError, AuditLog
 from ui.auth import AuthConfig, AuthenticationError, AuthorizationError, Identity, authenticate
 from ui.operations import apply_change, prepare_change
@@ -36,30 +38,19 @@ def configure_in_cluster_client(destination=Path("/tmp/cozy-modules-kubeconfig")
     os.environ["KUBECONFIG"] = str(destination)
 
 
-def load_evidence(root: Path) -> dict[str, list[dict[str, object]]]:
-    try:
-        from cozy_modules.evidence import load_evidence as normalized_evidence
-    except ImportError:
-        return {}
-    return normalized_evidence(root)
-
-
-def module_evidence(root: Path, module_id: str, observed: dict[str, object], records: dict[str, list[dict[str, object]]]) -> list[dict[str, object]]:
-    try:
-        from cozy_modules.evidence import evidence_for as normalized_evidence
-    except ImportError:
-        return records.get(module_id, [])
-    try:
-        return normalized_evidence(root, module_id, observed=observed)
-    except TypeError:
-        return normalized_evidence(root, module_id)
-
-
 def desired_state(profile: dict | None, module_id: str) -> dict[str, str]:
     if not profile:
         return {"state": "unconfigured", "profile": "none"}
     setting = profile["modules"].get(module_id, {})
     return {"state": setting.get("desired", "unconfigured"), "profile": profile["id"]}
+
+
+def dashboard_modules_url() -> str | None:
+    value = os.environ.get("COZY_MODULES_DASHBOARD_URL", "")
+    parsed = urlsplit(value)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return None
+    return value.rstrip("/") + "/admin/modules"
 
 
 def validate_bind(auth_config: AuthConfig, address: str) -> None:
@@ -106,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path)
             if path.path == "/":
                 self._send((ROOT / "ui" / "index.html").read_bytes(), content_type="text/html; charset=utf-8")
+            elif path.path == "/api/identity":
+                self._send({"principal": identity.principal, "authMode": identity.mode, "cozystackModulesUrl": dashboard_modules_url()})
             elif path.path == "/api/modules":
                 modules = self.server.modules
                 observed = {item["id"]: item for item in status_report(modules, kubectl_status(modules))}
@@ -116,11 +109,21 @@ class Handler(BaseHTTPRequestHandler):
                         module.data,
                         desired=desired_state(profile, module.id),
                         observed=observed[module.id],
-                        evidence=module_evidence(ROOT, module.id, observed[module.id], evidence),
+                        evidence=evaluate_evidence(evidence.get(module.id, []), observed[module.id]),
                         recipe={"activation": module.data["activation"], "dependencies": module.dependencies, "verification": module.data["verification"]},
                     )
                     for module in modules.values()
                 ])
+            elif path.path == "/api/configuration":
+                module_id = parse_qs(path.query).get("module", [""])[0]
+                if module_id not in self.server.modules:
+                    self._send({"error": "Unknown module"}, 404)
+                    return
+                profile = getattr(self.server, "profile", None)
+                if not profile:
+                    self._send({"error": "No environment profile is configured"}, 409)
+                    return
+                self._send(plan_recipe_drift(ROOT, module_id, profile))
             elif path.path == "/api/audit":
                 limit = int(parse_qs(path.query).get("limit", ["100"])[0])
                 self._send({"records": self.server.audit.export(limit), "storage": "stdout-and-optional-file"})

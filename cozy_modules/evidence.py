@@ -52,8 +52,12 @@ def evidence_for(
     ``evidenceCommit`` only records the repository commit that documented a
     test, so it is deliberately excluded from live compatibility checks.
     """
-    entries = deepcopy(load_evidence(root).get(module_id, []))
-    return [_with_staleness(entry, observed) for entry in entries]
+    return evaluate_evidence(load_evidence(root).get(module_id, []), observed)
+
+
+def evaluate_evidence(entries: list[dict[str, Any]], observed: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Evaluate a previously loaded history without mutating the source."""
+    return [_with_staleness(deepcopy(entry), observed) for entry in entries]
 
 
 def _normalize_entry(module_id: str, entry: Any) -> dict[str, Any]:
