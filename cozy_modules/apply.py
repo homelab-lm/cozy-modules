@@ -56,6 +56,8 @@ class KubectlClient:
         except (OSError, subprocess.TimeoutExpired) as error:
             raise ApplyError("Kubernetes patch failed or timed out.") from error
         if result.returncode:
+            if "conflict" in result.stderr.lower():
+                raise ApplyError("Kubernetes rejected the resource-version guarded patch due to a conflict.")
             raise ApplyError("Kubernetes rejected the resource-version guarded patch.")
         try:
             response = json.loads(result.stdout)
@@ -160,14 +162,15 @@ def apply_profile(
             result["module"] = module_id
             applied.append(result)
             module_applied.append(result)
-        if execute and any(item["state"] == "applied" for item in module_applied):
+        ready_states = {"applied", "created", "in-sync"}
+        if execute and any(item["state"] in ready_states for item in module_applied):
             try:
                 readiness = kubernetes.wait_module(modules[module_id])
             except (ApplyError, RuntimeError) as error:
                 errors.append({"module": module_id, "kind": "module-readiness", "error": str(error)})
                 return _result(profile, execute, applied, skipped, errors, modules)
             for item in module_applied:
-                if item["state"] == "applied":
+                if item["state"] in ready_states:
                     item["readiness"] = readiness
     return _result(profile, execute, applied, skipped, errors, modules)
 

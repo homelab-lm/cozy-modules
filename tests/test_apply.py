@@ -1,8 +1,10 @@
 import copy
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from cozy_modules.apply import ApplyError, apply_profile
+from cozy_modules.apply import ApplyError, KubectlClient, apply_profile
 from cozy_modules.catalog import load_profile
 
 
@@ -177,6 +179,20 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual([item["kind"] for item in result["applied"]], ["package-enable", "platform-package-merge-patch"])
         self.assertEqual(client.waits, ["keycloak"])
 
+    def test_in_sync_native_operation_still_requires_readiness(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["keda"]["desired"] = "enabled"
+        platform = self.resources[("cozystack.io/v1alpha1", "Package", "cozystack.cozystack-platform", None)]
+        platform["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"] = ["cozystack.keda"]
+        client = Client(self.resources)
+        result = apply_profile(ROOT, profile, execute=True, client=client)
+        self.assertTrue(result["success"])
+        self.assertEqual(result["applied"][0]["state"], "in-sync")
+        self.assertEqual(result["applied"][0]["readiness"]["healthy"], True)
+        self.assertEqual(client.waits, ["keda"])
+
     def test_opentelemetry_can_create_an_explicitly_requested_child_tenant(self):
         profile = copy.deepcopy(self.profile)
         for module in profile["modules"]:
@@ -205,6 +221,14 @@ class ApplyTests(unittest.TestCase):
         result = apply_profile(ROOT, profile, client=Client(self.resources))
         self.assertFalse(result["success"])
         self.assertIn("requires an existing target Tenant", result["errors"][0]["error"])
+
+    def test_resource_version_conflict_fails_without_retry(self):
+        client = KubectlClient(execute=True)
+        target = {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}
+        with patch("cozy_modules.apply.subprocess.run", return_value=SimpleNamespace(returncode=1, stderr="Conflict")) as run:
+            with self.assertRaisesRegex(ApplyError, "due to a conflict"):
+                client.merge_patch(target, {"metadata": {"resourceVersion": "7"}})
+        self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":
