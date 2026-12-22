@@ -46,11 +46,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius
 </style>
 </head>
 <body>
-<header><strong>Cozy Modules</strong><span class="scope">Infrastructure administration</span></header>
+<header><strong>Cozy Modules</strong><span class="scope" id="identity">Infrastructure administration</span></header>
 <main>
   <h1>Modules</h1>
   <p class="sub">Inspect desired configuration, live resource readiness, and dated runtime evidence. Actions are previews unless explicitly supported.</p>
-  <div class="toolbar"><input id="search" type="search" placeholder="Search modules" aria-label="Search modules"><button id="refresh">Refresh</button><span class="scope" id="summary"></span></div>
+  <div class="toolbar"><input id="search" type="search" placeholder="Search modules" aria-label="Search modules"><button id="refresh">Refresh</button><button id="audit">Audit</button><span class="scope" id="summary"></span></div>
   <div id="list"></div>
 </main>
 <dialog id="details"><h2 id="detail-title"></h2><p id="reason"></p><pre id="preview"></pre><div class="right"><button id="cancel">Close</button><button class="primary" id="apply" hidden>Apply enablement</button></div></dialog>
@@ -58,6 +58,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius
 const el = id => document.getElementById(id);
 let modules = [];
 let selected = null;
+let cozystackModulesUrl = null;
 const actionable = new Set(['computeplane', 'etcd', 'keda', 'nfs-csi', 'seaweedfs', 'velero']);
 const sourceRoot = 'https://github.com/homelab-lm/cozy-modules/blob/main/';
 
@@ -78,8 +79,8 @@ function link(text, href) {
 
 function safeUrl(value) {
   try {
-    const url = new URL(value, window.location.origin);
-    return url.protocol === 'https:' ? url.href : null;
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
   } catch (_) {
     return null;
   }
@@ -147,7 +148,7 @@ function render() {
       heading.append(node('h3', module.id), node('span', status, 'tag ' + color));
       card.append(heading, node('span', module.scope, 'scope'), node('p', module.description));
       const desired = module.desired?.state || module.desired || (module.scope === 'tenant' ? 'Cozystack tenant setting' : 'not declared');
-      card.append(node('span', `Desired configuration: ${desired}`, 'scope'));
+      card.append(node('span', `Desired configuration: ${desired}${module.desired?.profile ? ' (' + module.desired.profile + ')' : ''}`, 'scope'));
       const entries = historicalEntries(module);
       if (entries.length) {
         const evidence = entries[0];
@@ -175,8 +176,12 @@ function render() {
       }
       const actions = node('div', null, 'row actions');
       const source = sourceUrl(module);
+      const configuration = node('button', 'Configuration');
+      configuration.addEventListener('click', () => showReadOnly('Configuration · ' + module.id, '/api/configuration?module=' + encodeURIComponent(module.id)));
+      actions.append(configuration);
       if (module.scope === 'tenant') {
-        if (source) actions.append(link('Tenant module guide', source));
+        if (cozystackModulesUrl) actions.append(link('Cozystack Modules', cozystackModulesUrl));
+        else if (source) actions.append(link('Tenant module guide', source));
         if (actionable.has(module.id)) {
           const button = node('button', 'Enable plan');
           button.addEventListener('click', () => showPlan(module, 'enable'));
@@ -204,10 +209,29 @@ function render() {
 async function refresh() {
   el('summary').textContent = 'Loading status…';
   try {
-    modules = await api('/api/modules');
+    const [items, identity] = await Promise.all([api('/api/modules'), api('/api/identity')]);
+    modules = items;
+    cozystackModulesUrl = safeUrl(identity.cozystackModulesUrl || '');
+    el('identity').textContent = `${identity.principal} · ${identity.authMode === 'trusted-proxy' ? 'Keycloak' : 'Emergency access'}`;
     render();
   } catch (error) {
     el('summary').textContent = error.message;
+  }
+}
+
+async function showReadOnly(title, path) {
+  selected = null;
+  el('detail-title').textContent = title;
+  el('reason').textContent = 'Reading…';
+  el('preview').textContent = '';
+  el('apply').hidden = true;
+  el('details').showModal();
+  try {
+    const data = await api(path);
+    el('preview').textContent = JSON.stringify(data, null, 2);
+    el('reason').textContent = data.state ? `Configuration: ${data.state}` : 'File-backed audit records; additional records are available in cluster logs.';
+  } catch (error) {
+    el('reason').textContent = error.message;
   }
 }
 
@@ -248,6 +272,7 @@ el('apply').onclick = async () => {
 };
 el('cancel').onclick = () => el('details').close();
 el('refresh').onclick = refresh;
+el('audit').onclick = () => showReadOnly('Administrative audit', '/api/audit');
 el('search').oninput = render;
 refresh();
 </script>
