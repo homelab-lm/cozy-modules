@@ -877,5 +877,809 @@
       "durationSeconds": 3608.124,
       "commandDurationSeconds": 3610.629
     }
+  ],
+  "recoveries": [
+    {
+      "scope": "manual post-failure recovery; not cleanroom acceptance",
+      "managerDeployment": {
+        "state": "ready",
+        "package": "homelab.cozy-modules",
+        "reference": "oci://ghcr.io/homelab-lm/cozy-modules@sha256:73db7045f5fcbfd7ba0202b70d657f46c04e3dd52b968278bdcd8ea30df07105",
+        "image": "ghcr.io/homelab-lm/cozy-modules-manager@sha256:c42d6255e3526d6cd08af59823e2f9e06499fdb60d84bb39a28e338f3140e3c2",
+        "namespace": "cozy-modules-system",
+        "helmRelease": "manager",
+        "identityResourcesReady": {
+          "keycloakclients.v1.edp.epam.com/cozy-modules-manager": "Ready",
+          "keycloakrealmusers.v1.edp.epam.com/cozy-modules-bootstrap-user": "PasswordSynced"
+        },
+        "chartVersion": "0.3.0+aa973a4d7827",
+        "readyReplicas": 1
+      },
+      "login": {
+        "success": true,
+        "verifiedAt": "2026-12-22T18:50:37.179384+00:00",
+        "identityURL": "https://modules.cozy-modules-clean.10-0-91-154.nip.io/api/identity",
+        "loginHost": "keycloak.cozy-modules-clean.10-0-91-154.nip.io",
+        "principal": "cleanroom-admin",
+        "authMode": "trusted-proxy",
+        "status": 200
+      },
+      "nativeContinuation": {
+        "date": "2026-12-22T18:50:56.515694+00:00",
+        "scope": "post-failure native continuation of OpenTelemetry and KEDA",
+        "success": true,
+        "native": {
+          "profile": "cleanroom",
+          "execute": true,
+          "mode": "execute",
+          "success": true,
+          "applied": [
+            {
+              "kind": "tenant-merge-patch",
+              "target": {
+                "apiVersion": "apps.cozystack.io/v1alpha1",
+                "kind": "Tenant",
+                "namespace": "tenant-root",
+                "name": "root"
+              },
+              "state": "in-sync",
+              "attempts": [],
+              "module": "monitoring",
+              "readiness": {
+                "state": "enabled",
+                "healthy": true,
+                "evidence": [
+                  {
+                    "state": "enabled",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "tenant",
+                      "namespace": "tenant-root",
+                      "name": "root",
+                      "field": "monitoring"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "tenant-module",
+                      "namespace": "tenant-root",
+                      "name": "monitoring"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "tenant-create-if-requested",
+              "target": {
+                "apiVersion": "apps.cozystack.io/v1alpha1",
+                "kind": "Tenant",
+                "name": "cleantracing",
+                "namespace": "tenant-root"
+              },
+              "state": "in-sync",
+              "module": "opentelemetry",
+              "readiness": {
+                "state": "present",
+                "healthy": true,
+                "evidence": [
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "helm-release",
+                      "name": "monitoring",
+                      "namespace": "tenant-root",
+                      "condition": "Ready"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "deployment",
+                      "name": "otel-traces",
+                      "namespace": "tenant-root",
+                      "condition": "Available"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "stateful-set",
+                      "name": "vtstorage-generic",
+                      "namespace": "tenant-root",
+                      "condition": "Ready"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "monitoring-merge-patch",
+              "target": {
+                "apiVersion": "apps.cozystack.io/v1alpha1",
+                "kind": "Monitoring",
+                "namespace": "tenant-root",
+                "name": "monitoring"
+              },
+              "state": "in-sync",
+              "attempts": [],
+              "module": "opentelemetry",
+              "readiness": {
+                "state": "present",
+                "healthy": true,
+                "evidence": [
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "helm-release",
+                      "name": "monitoring",
+                      "namespace": "tenant-root",
+                      "condition": "Ready"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "deployment",
+                      "name": "otel-traces",
+                      "namespace": "tenant-root",
+                      "condition": "Available"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "stateful-set",
+                      "name": "vtstorage-generic",
+                      "namespace": "tenant-root",
+                      "condition": "Ready"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "tenant-merge-patch",
+              "target": {
+                "apiVersion": "apps.cozystack.io/v1alpha1",
+                "kind": "Tenant",
+                "namespace": "tenant-root",
+                "name": "cleantracing"
+              },
+              "state": "applied",
+              "resourceVersion": "168321",
+              "resultResourceVersion": "174131",
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "resourceVersion": "168321",
+                  "outcome": "patched"
+                }
+              ],
+              "module": "opentelemetry",
+              "readiness": {
+                "state": "present",
+                "healthy": true,
+                "evidence": [
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "helm-release",
+                      "name": "monitoring",
+                      "namespace": "tenant-root",
+                      "condition": "Ready"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "deployment",
+                      "name": "otel-traces",
+                      "namespace": "tenant-root",
+                      "condition": "Available"
+                    }
+                  },
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "stateful-set",
+                      "name": "vtstorage-generic",
+                      "namespace": "tenant-root",
+                      "condition": "Ready"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "package-enable",
+              "target": {
+                "apiVersion": "cozystack.io/v1alpha1",
+                "kind": "Package",
+                "name": "cozystack.cozystack-platform"
+              },
+              "state": "applied",
+              "resourceVersion": "104905",
+              "resultResourceVersion": "174151",
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "resourceVersion": "104905",
+                  "outcome": "patched"
+                }
+              ],
+              "module": "keda",
+              "readiness": {
+                "state": "present",
+                "healthy": true,
+                "evidence": [
+                  {
+                    "state": "ready",
+                    "healthy": true,
+                    "probe": {
+                      "kind": "package",
+                      "name": "cozystack.keda",
+                      "condition": "Ready"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "skipped": [],
+          "disabledExternalRunbooks": [
+            "proxmox",
+            "runpod",
+            "ubuntu",
+            "vast-ai"
+          ],
+          "errors": [],
+          "readyModules": [
+            "monitoring",
+            "opentelemetry",
+            "keda"
+          ],
+          "failedModules": []
+        },
+        "durationSeconds": 10.079
+      },
+      "postCpuLogin": {
+        "success": false,
+        "error": "OIDC login endpoint did not become ready before the timeout",
+        "verifiedAt": "2026-12-22T19:17:07.960684+00:00"
+      },
+      "finalSnapshot": {
+        "observedAt": "2026-12-22T19:16:57.120419+00:00",
+        "nodes": [
+          {
+            "name": "clean-cp01",
+            "ready": true,
+            "cpu": "12",
+            "memory": "24589540Ki",
+            "taints": []
+          },
+          {
+            "name": "clean-cp02",
+            "ready": true,
+            "cpu": "12",
+            "memory": "24589540Ki",
+            "taints": []
+          },
+          {
+            "name": "clean-cp03",
+            "ready": true,
+            "cpu": "12",
+            "memory": "24589544Ki",
+            "taints": []
+          }
+        ],
+        "helmReleases": {
+          "total": 129,
+          "ready": 99,
+          "unready": [
+            {
+              "namespace": "cozy-backup-controller",
+              "name": "backupstrategy-controller"
+            },
+            {
+              "namespace": "cozy-fluxcd",
+              "name": "flux-plunger"
+            },
+            {
+              "namespace": "cozy-fluxcd",
+              "name": "flux-shard-operator"
+            },
+            {
+              "namespace": "cozy-kubevirt-cdi",
+              "name": "kubevirt-cdi"
+            },
+            {
+              "namespace": "cozy-kubevirt-cdi",
+              "name": "kubevirt-cdi-operator"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "clickhouse-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "computeplane-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "cozystack-basics"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "harbor-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "info-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "kafka-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "mariadb-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "qdrant-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "seaweedfs-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "tenant-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "vm-disk-rd"
+            },
+            {
+              "namespace": "cozy-system",
+              "name": "vpn-rd"
+            },
+            {
+              "namespace": "kube-system",
+              "name": "cozystack-scheduler"
+            },
+            {
+              "namespace": "tenant-cleantracing",
+              "name": "monitoring"
+            },
+            {
+              "namespace": "tenant-cleantracing",
+              "name": "monitoring-system"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-cert-manager"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-cert-manager-crds"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-cilium"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-coredns"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-csi"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-ingress-nginx"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-metrics-server"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-prometheus-operator-crds"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "computeplane-cluster-vsnap-crd"
+            },
+            {
+              "namespace": "tenant-root",
+              "name": "tenant-cleantracing"
+            }
+          ]
+        },
+        "pvcs": {
+          "total": 36,
+          "bound": 34,
+          "pending": [
+            {
+              "namespace": "tenant-cleantracing",
+              "name": "alerta-db-1"
+            },
+            {
+              "namespace": "tenant-cleantracing",
+              "name": "grafana-db-1"
+            }
+          ]
+        },
+        "native": {
+          "ingress": {
+            "state": "enabled",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "enabled",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant",
+                  "namespace": "tenant-root",
+                  "name": "root",
+                  "field": "ingress"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant-module",
+                  "namespace": "tenant-root",
+                  "name": "ingress"
+                }
+              }
+            ]
+          },
+          "monitoring": {
+            "state": "enabled",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "enabled",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant",
+                  "namespace": "tenant-root",
+                  "name": "root",
+                  "field": "monitoring"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant-module",
+                  "namespace": "tenant-root",
+                  "name": "monitoring"
+                }
+              }
+            ]
+          },
+          "etcd": {
+            "state": "enabled",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "enabled",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant",
+                  "namespace": "tenant-root",
+                  "name": "root",
+                  "field": "etcd"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant-module",
+                  "namespace": "tenant-root",
+                  "name": "etcd"
+                }
+              }
+            ]
+          },
+          "computeplane": {
+            "state": "enabled",
+            "healthy": false,
+            "evidence": [
+              {
+                "state": "enabled",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant",
+                  "namespace": "tenant-root",
+                  "name": "root",
+                  "field": "computeplane"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant-module",
+                  "namespace": "tenant-root",
+                  "name": "computeplane",
+                  "condition": "Ready"
+                }
+              },
+              {
+                "state": "unready",
+                "healthy": false,
+                "probe": {
+                  "kind": "computeplane",
+                  "namespace": "tenant-root",
+                  "name": "computeplane",
+                  "condition": "WorkloadsReady"
+                }
+              },
+              {
+                "state": "unready",
+                "healthy": false,
+                "probe": {
+                  "kind": "deployment",
+                  "namespace": "tenant-root",
+                  "name": "computeplane-cluster",
+                  "condition": "Available"
+                }
+              },
+              {
+                "state": "unready",
+                "healthy": false,
+                "probe": {
+                  "kind": "helm-release",
+                  "namespace": "tenant-root",
+                  "name": "computeplane-cluster-cilium",
+                  "condition": "Ready"
+                }
+              }
+            ]
+          },
+          "seaweedfs": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant-module",
+                  "namespace": "tenant-root",
+                  "name": "seaweedfs",
+                  "condition": "Ready"
+                }
+              }
+            ]
+          },
+          "nfs-csi": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "namespace": "cozy-nfs-driver",
+                  "name": "nfs-driver",
+                  "condition": "Ready"
+                }
+              }
+            ]
+          },
+          "velero": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "namespace": "cozy-velero",
+                  "name": "velero",
+                  "condition": "Ready"
+                }
+              }
+            ]
+          },
+          "gateway": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "tenant-module",
+                  "name": "gateway",
+                  "namespace": "tenant-root",
+                  "condition": "Ready"
+                }
+              }
+            ]
+          },
+          "hubble": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "name": "cilium",
+                  "namespace": "cozy-cilium",
+                  "condition": "Ready"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "deployment",
+                  "name": "hubble-relay",
+                  "namespace": "cozy-cilium",
+                  "condition": "Available"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "deployment",
+                  "name": "hubble-ui",
+                  "namespace": "cozy-cilium",
+                  "condition": "Available"
+                }
+              }
+            ]
+          },
+          "keycloak": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "namespace": "cozy-keycloak",
+                  "name": "keycloak"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "namespace": "cozy-keycloak",
+                  "name": "keycloak-configure"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "deployment",
+                  "namespace": "cozy-keycloak",
+                  "name": "keycloak-operator"
+                }
+              }
+            ]
+          },
+          "opentelemetry": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "name": "monitoring",
+                  "namespace": "tenant-root",
+                  "condition": "Ready"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "deployment",
+                  "name": "otel-traces",
+                  "namespace": "tenant-root",
+                  "condition": "Available"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "stateful-set",
+                  "name": "vtstorage-generic",
+                  "namespace": "tenant-root",
+                  "condition": "Ready"
+                }
+              }
+            ]
+          },
+          "keda": {
+            "state": "present",
+            "healthy": true,
+            "evidence": [
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "package",
+                  "name": "cozystack.keda",
+                  "condition": "Ready"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "helm-release",
+                  "namespace": "cozy-keda",
+                  "name": "keda",
+                  "condition": "Ready"
+                }
+              },
+              {
+                "state": "ready",
+                "healthy": true,
+                "probe": {
+                  "kind": "deployment",
+                  "namespace": "cozy-keda",
+                  "name": "keda-operator",
+                  "condition": "Available"
+                }
+              }
+            ]
+          }
+        },
+        "childMonitoring": {
+          "helmReleaseReady": false,
+          "collectorReadyReplicas": 1
+        },
+        "manager": {
+          "helmReleaseReady": true,
+          "readyReplicas": 1
+        }
+      },
+      "finalCandidate": {
+        "workflowRun": 51142435652,
+        "commit": "93d882e808f43bd9e3c24a38bf454ec133ebb0a6",
+        "tag": "manager-v0.3.0-cleanroom.8",
+        "digests": {
+          "manager": "ghcr.io/homelab-lm/cozy-modules-manager@sha256:775d891b20e38b7fd851a267b1e10be7e2fad9862d992041d86279d19c4c0fa2",
+          "package": "ghcr.io/homelab-lm/cozy-modules@sha256:b0d1be000fa86ddad76e43bba310b09e5698837fb5c51fe73154806334da17fb"
+        }
+      },
+      "overallAcceptance": false
+    }
   ]
 }
