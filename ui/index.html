@@ -27,6 +27,12 @@ button.primary{color:white;background:var(--accent);border-color:var(--accent)}
 .tag{display:inline-block;font-size:12px;font-weight:650;padding:3px 8px;border-radius:15px;background:#edf0f4;color:#536171}
 .ready{background:#def6e8;color:#146a3d}
 .warn{background:#fff0da;color:#9b5a00}
+.neutral{background:#edf3fa;color:#365675}
+.history{border-top:1px solid var(--line);padding-top:9px;display:grid;gap:4px}
+.history strong{font-size:13px}.history a{color:var(--accent);text-decoration:none}
+.history a:hover{text-decoration:underline}
+.actions{align-items:flex-start}
+.blocked{font-size:12px;color:var(--muted);text-align:right}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .scope{color:var(--muted);font-size:12px}
 dialog{width:min(720px,94vw);border:1px solid var(--line);border-radius:11px;padding:24px;box-shadow:0 20px 60px #20304025}
@@ -43,7 +49,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius
 <header><strong>Cozy Modules</strong><span class="scope">Infrastructure administration</span></header>
 <main>
   <h1>Modules</h1>
-  <p class="sub">Inspect infrastructure, review activation plans, and manage supported native settings.</p>
+  <p class="sub">Inspect desired configuration, live resource readiness, and dated runtime evidence. Actions are previews unless explicitly supported.</p>
   <div class="toolbar"><input id="search" type="search" placeholder="Search modules" aria-label="Search modules"><button id="refresh">Refresh</button><span class="scope" id="summary"></span></div>
   <div id="list"></div>
 </main>
@@ -52,12 +58,43 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius
 const el = id => document.getElementById(id);
 let modules = [];
 let selected = null;
+const actionable = new Set(['computeplane', 'etcd', 'keda', 'nfs-csi', 'seaweedfs', 'velero']);
 
 function node(tag, text, cls) {
   const element = document.createElement(tag);
   if (text) element.textContent = text;
   if (cls) element.className = cls;
   return element;
+}
+
+function link(text, href) {
+  const element = node('a', text);
+  element.href = href;
+  element.target = '_blank';
+  element.rel = 'noreferrer';
+  return element;
+}
+
+function sourceUrl(module) {
+  return module.source?.url || module.source?.upstream || null;
+}
+
+function observedLabel(observed) {
+  if (!observed) return 'not read';
+  if (observed.state === 'disabled') return 'disabled (neutral)';
+  if (observed.state === 'error') return 'read error';
+  return observed.healthy === true ? 'resource ready' : observed.state || 'unknown';
+}
+
+function historicalEntries(module) {
+  if (Array.isArray(module.evidence)) return module.evidence;
+  return module.testResult ? [module.testResult] : [];
+}
+
+function inventoryGroup(module) {
+  if (module.scope === 'external') return 'External providers';
+  if (module.scope === 'tenant') return 'Native tenant modules';
+  return 'Platform modules';
 }
 
 async function api(path, data) {
@@ -76,31 +113,59 @@ function render() {
   root.replaceChildren();
   const search = el('search').value.toLowerCase();
   const filtered = modules.filter(m => `${m.id} ${m.category} ${m.description}`.toLowerCase().includes(search));
-  el('summary').textContent = `${filtered.length} components and providers`;
+  el('summary').textContent = `${filtered.length} modules · desired, observed, and historical evidence are separate`;
   const groups = new Map();
   for (const module of filtered) {
-    if (!groups.has(module.category)) groups.set(module.category, []);
-    groups.get(module.category).push(module);
+    const group = inventoryGroup(module);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(module);
   }
   for (const [category, entries] of [...groups.entries()].sort()) {
-    root.append(node('h2', category[0].toUpperCase() + category.slice(1)));
+    root.append(node('h2', category));
     const grid = node('div', null, 'grid');
     for (const module of entries) {
       const card = node('article', null, 'card');
       const heading = node('div', null, 'row');
-      const health = module.observed?.healthy;
-      const status = health === true ? 'Resource Ready' : module.observed?.state || 'Unknown';
-      const color = health === true ? 'ready' : health === false ? 'warn' : '';
+      const observed = module.observed;
+      const health = observed?.healthy;
+      const status = observedLabel(observed);
+      const color = health === true ? 'ready' : observed?.state === 'disabled' ? 'neutral' : health === false || observed?.state === 'error' ? 'warn' : '';
       heading.append(node('h3', module.id), node('span', status, 'tag ' + color));
       card.append(heading, node('span', module.scope, 'scope'), node('p', module.description));
-      if (module.testResult) {
-        card.append(node('strong', module.testResult.result), node('span', module.testResult.summary, 'scope'));
+      const desired = module.desired?.state || module.desired || (module.scope === 'tenant' ? 'Cozystack tenant setting' : 'not declared');
+      card.append(node('span', `Desired configuration: ${desired}`, 'scope'));
+      const entries = historicalEntries(module);
+      if (entries.length) {
+        const evidence = entries[0];
+        const history = node('div', null, 'history');
+        history.append(node('strong', `Historical ${evidence.kind || 'runtime'}: ${evidence.result}`));
+        history.append(node('span', `${evidence.date || 'undated'} · ${evidence.environment || 'environment not recorded'}`, 'scope'));
+        if (evidence.summary) history.append(node('span', evidence.summary, 'scope'));
+        if (evidence.staleness) history.append(node('span', `Staleness: ${evidence.staleness}`, 'scope'));
+        const sources = evidence.sources || [];
+        if (sources.length) history.append(node('span', `Sources: ${sources.join(', ')}`, 'scope'));
+        card.append(history);
       }
-      const actions = node('div', null, 'row');
-      for (const operation of ['enable', 'disable']) {
-        const button = node('button', operation === 'enable' ? 'Enable plan' : 'Disable plan');
-        button.addEventListener('click', () => showPlan(module, operation));
-        actions.append(button);
+      const actions = node('div', null, 'row actions');
+      const source = sourceUrl(module);
+      if (module.scope === 'tenant') {
+        if (source) actions.append(link('Tenant module guide', source));
+        if (actionable.has(module.id)) {
+          const button = node('button', 'Enable plan');
+          button.addEventListener('click', () => showPlan(module, 'enable'));
+          actions.append(button);
+        } else {
+          actions.append(node('span', 'Tenant-controlled; review in Cozystack.', 'blocked'));
+        }
+      } else if (actionable.has(module.id)) {
+        for (const operation of ['enable', 'disable']) {
+          const button = node('button', operation === 'enable' ? 'Enable plan' : 'Disable plan');
+          button.addEventListener('click', () => showPlan(module, operation));
+          actions.append(button);
+        }
+      } else {
+        if (source) actions.append(link('Source', source));
+        actions.append(node('span', 'Plan-only or blocked; follow module procedure.', 'blocked'));
       }
       card.append(actions);
       grid.append(card);
