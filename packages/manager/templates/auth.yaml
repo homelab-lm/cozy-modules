@@ -13,7 +13,8 @@ spec:
   directAccess: false
   enabled: true
   fullScopeAllowed: false
-  serviceAccount: false
+  serviceAccount:
+    enabled: false
   name: cozy-modules-manager
   realmRef:
     kind: ClusterKeycloakRealm
