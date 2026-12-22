@@ -47,6 +47,8 @@ class ManagerPackageTests(unittest.TestCase):
         self.assertIn('tags: ["manager-v*"]', workflow)
         self.assertIn("push: ${{ github.event_name == 'push' || inputs.publish }}", workflow)
         self.assertIn("packages: write", workflow)
+        self.assertIn('cozypkg" push "oci://ghcr.io/homelab-lm/cozy-modules:$RELEASE_TAG"', workflow)
+        self.assertIn("package_artifact=ghcr.io/homelab-lm/cozy-modules@", workflow)
 
     def test_chart_mounts_the_same_profile_used_for_delivery(self):
         values = (ROOT / "packages/manager/values-ci.yaml").read_text()
@@ -57,6 +59,14 @@ class ManagerPackageTests(unittest.TestCase):
         self.assertIn("mountPath: {{ printf \"/app/profiles/%s.json\" .Values.manager.profile", manager)
         self.assertIn("mountPath: {{ printf \"/app/profiles/%s.json\" .Values.manager.profile", emergency)
         self.assertIn("profile.json", profile)
+
+    def test_chart_can_reconcile_a_secret_backed_bootstrap_user(self):
+        template = (ROOT / "packages/manager/templates/bootstrap-user.yaml").read_text()
+        self.assertIn("kind: KeycloakRealmUser", template)
+        self.assertIn("kind: {{ $user.realmRef.kind", template)
+        self.assertIn("name: {{ $user.realmRef.name", template)
+        self.assertIn("passwordSecret:", template)
+        self.assertIn("temporary: false", template)
 
     def test_staging_keeps_chart_and_catalog_separate(self):
         with tempfile.TemporaryDirectory() as directory:

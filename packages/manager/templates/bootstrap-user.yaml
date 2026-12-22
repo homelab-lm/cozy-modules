@@ -1,0 +1,32 @@
+{{- if .Values.auth.bootstrapUser.enabled }}
+{{- $user := .Values.auth.bootstrapUser }}
+{{- if not $user.username }}
+{{- fail "auth.bootstrapUser.username is required when bootstrapUser is enabled" }}
+{{- end }}
+{{- if not $user.email }}
+{{- fail "auth.bootstrapUser.email is required when bootstrapUser is enabled" }}
+{{- end }}
+{{- if not $user.passwordSecretName }}
+{{- fail "auth.bootstrapUser.passwordSecretName is required when bootstrapUser is enabled" }}
+{{- end }}
+apiVersion: v1.edp.epam.com/v1
+kind: KeycloakRealmUser
+metadata:
+  name: cozy-modules-bootstrap-user
+spec:
+  realmRef:
+    kind: {{ $user.realmRef.kind | quote }}
+    name: {{ $user.realmRef.name | quote }}
+  username: {{ $user.username | quote }}
+  enabled: true
+  firstName: {{ $user.firstName | quote }}
+  lastName: {{ $user.lastName | quote }}
+  email: {{ $user.email | quote }}
+  emailVerified: {{ $user.emailVerified }}
+  groups:
+    {{- toYaml $user.groups | nindent 4 }}
+  passwordSecret:
+    name: {{ $user.passwordSecretName | quote }}
+    key: {{ $user.passwordSecretKey | quote }}
+    temporary: false
+{{- end }}

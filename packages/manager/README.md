@@ -4,6 +4,12 @@ This chart deploys the private manager as an OAuth2-proxy sidecar pattern. The m
 
 The chart creates a `KeycloakClient` for the `cozy` realm. It references an operator-managed client Secret and a separately managed OAuth2 proxy cookie Secret. It never renders either Secret.
 
+For cleanroom acceptance, `auth.bootstrapUser` can reconcile one explicitly
+named `KeycloakRealmUser` from an already-created password Secret. It is off by
+default, belongs to the configured administrator group, and does not expose or
+generate a password. A normal environment should use its established identity
+source instead.
+
 The `privileged: true` package component requests explicit Cozystack installation confirmation because the manager needs narrow cluster-scoped RBAC. In Cozystack 1.8 the confirmation marker also makes the component namespace Pod Security `privileged`. It does not grant privileged Linux container access. Both manager and proxy use a restricted Pod security context. Removing the marker would allow a restricted namespace, while losing Cozystack's privileged-component confirmation gate. The release stays administrator-installed and is never registered as a tenant Marketplace card.
 
 The emergency manager is a separate ClusterIP-only Deployment for an administrator-initiated port-forward. It has its own Basic authentication Secret and no Ingress.

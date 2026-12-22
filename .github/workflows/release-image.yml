@@ -1,4 +1,4 @@
-name: Release manager image
+name: Release manager and package
 
 on:
   push:
@@ -22,9 +22,18 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Authenticate to GHCR
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build release candidate
         id: image
         uses: docker/build-push-action@v6
@@ -33,7 +42,7 @@ jobs:
           platforms: linux/amd64
           load: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
           push: ${{ github.event_name == 'push' || inputs.publish }}
-          tags: ghcr.io/homelab-lm/cozy-modules-manager:${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          tags: ghcr.io/homelab-lm/cozy-modules-manager:${{ env.RELEASE_TAG }}
       - name: Record immutable image digest
         if: ${{ github.event_name == 'push' || inputs.publish }}
         run: echo "manager_image=ghcr.io/homelab-lm/cozy-modules-manager@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
@@ -41,3 +50,42 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
         run: |
           docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --entrypoint kubectl ghcr.io/homelab-lm/cozy-modules-manager:${{ inputs.tag }} version --client
+  package:
+    needs: build
+    if: ${{ github.event_name == 'push' || inputs.publish }}
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+      COZYPKG_SHA256: c92103247217a289f03388a2251337cb8761b34c1eee4745a3ee92b44c21f1c4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Authenticate to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned package prerequisites
+        run: python -m pip install --require-hashes --requirement requirements.lock
+      - name: Download pinned Cozystack package client
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/cozystack/cozystack/releases/download/v1.8.0/cozypkg-linux-amd64.tar.gz -o "$RUNNER_TEMP/cozypkg.tar.gz"
+          echo "$COZYPKG_SHA256  $RUNNER_TEMP/cozypkg.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/cozypkg.tar.gz" -C "$RUNNER_TEMP"
+      - name: Validate and publish the immutable package artifact
+        id: package
+        run: |
+          set -euo pipefail
+          python scripts/stage-package.py "$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/cozypkg" validate "$RUNNER_TEMP/release" --helm-lint
+          package_output=$("$RUNNER_TEMP/cozypkg" push "oci://ghcr.io/homelab-lm/cozy-modules:$RELEASE_TAG" --path "$RUNNER_TEMP/release" --source "https://github.com/homelab-lm/cozy-modules" --revision "$GITHUB_SHA" --helm-lint --reproducible)
+          printf '%s\n' "$package_output"
+          package_digest=$(printf '%s\n' "$package_output" | grep -Eo 'sha256:[a-f0-9]{64}' | tail -n 1)
+          test -n "$package_digest"
+          echo "digest=$package_digest" >> "$GITHUB_OUTPUT"
+      - name: Record immutable package digest
+        run: echo "package_artifact=ghcr.io/homelab-lm/cozy-modules@${{ steps.package.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
