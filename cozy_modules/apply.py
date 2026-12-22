@@ -162,6 +162,7 @@ def apply_profile(
         recipe = render_recipe(root, module_id, profile)
         failed_dependencies = [dependency for dependency in modules[module_id].dependencies if dependency in failed_modules]
         if failed_dependencies:
+            failed_modules.add(module_id)
             skipped.append({
                 "module": module_id,
                 "state": "blocked-by-failed-dependency",

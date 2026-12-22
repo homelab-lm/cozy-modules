@@ -33,12 +33,16 @@ def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool
         assert_cluster(profile, kubeconfig)
         result["preflight"] = preflight(root, profile_path, kubeconfig=kubeconfig)
         result["native"] = apply_profile(root, profile, kubeconfig=kubeconfig, execute=execute)
-        if result["native"]["success"]:
+        native = result["native"]
+        manager_dependencies_ready = {"ingress", "keycloak"}.issubset(native.get("readyModules", []))
+        if (not execute and native["success"]) or (execute and manager_dependencies_ready):
             result["manager"] = install_manager(profile, kubeconfig, execute=execute)
             if execute:
                 from .login import verify_login
                 result["login"] = verify_login(profile, kubeconfig)
-            result["success"] = not execute or result.get("login", {}).get("success") is True
+            result["success"] = native["success"] and (not execute or result.get("login", {}).get("success") is True)
+        elif execute:
+            result["manager"] = {"state": "blocked", "reason": "Required native ingress or Keycloak readiness was not reached"}
     except (ApplyError, ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
         result["error"] = str(exc)
     finally:
