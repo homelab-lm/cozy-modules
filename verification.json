@@ -1,7 +1,7 @@
 {
   "asOf": "2026-12-21",
   "modules": {
-    "bootbox": {"result": "Hardware pending", "summary": "Official package recipe and machine metadata validated. Physical PXE test is deferred."},
+    "bootbox": {"result": "Virtual PXE functional", "summary": "Official Smee served a reserved DHCP lease, iPXE EFI via TFTP, and the boot script via HTTP to an isolated virtual UEFI client on a Lenovo. Physical NIC PXE and Talos enrollment remain pending."},
     "computeplane": {"result": "Functional", "summary": "Created workers, ran a disposable workload, removed its namespace and verified system-worker convergence."},
     "cozystack-baremetal": {"result": "Hardware pending", "summary": "Physical GPU host and management-cluster GPU mode are required."},
     "etcd": {"result": "Functional", "summary": "Three healthy members; TLS-authenticated put, get, delete and absent-key check passed."},
@@ -13,10 +13,10 @@
     "keycloak": {"result": "Functional", "summary": "The official cozy realm is active. Miguel signed into the dashboard through Keycloak and accessed tenant, node, repository and package APIs."},
     "knative": {"result": "Functional", "summary": "A disposable service returned the expected HTTP response through Kourier and reached zero desired replicas after its idle window."},
     "kserve": {"result": "CPU functional", "summary": "A namespaced sklearn runtime returned Iris predictions [1,1]. GPU inference requires hardware."},
-    "monitoring": {"result": "Functional", "summary": "Existing Grafana and cluster metrics are reachable; the monitoring stack remains active."},
+    "monitoring": {"result": "Root functional; native child tracing verified", "summary": "Native Tenant generated a child monitoring stack and collector. Its trace path worked; the full independent child stack was limited by available replicated storage for cache and database replicas."},
     "nfs-csi": {"result": "Functional", "summary": "A disposable NFSv4 export on the lab VLAN supported a dynamically provisioned RWX PVC; two non-root pods verified matching data."},
     "nvidia-gpu-operator": {"result": "Hardware pending", "summary": "No GPU resources are allocatable in the Dell VM laboratory."},
-    "opentelemetry": {"result": "Root and child central tracing functional", "summary": "OTLP/HTTP traces reached the root store. A constrained child collector wrote through its tenant-scoped central identity, queried only its own service, and an unrelated tenant was denied."},
+    "opentelemetry": {"result": "Root and native child central tracing functional", "summary": "The native Tenant generated the collector configuration and egress policies automatically. It ingested 100 OTLP traces; its scoped reader returned its own service and the unrelated tenant was denied."},
     "proxmox": {"result": "Hardware pending", "summary": "Requires a GPU host and VM PCI passthrough or scoped CT device access."},
     "runpod": {"result": "GPU functional", "summary": "An RTX 4090 ran a PyTorch CUDA forward pass through a provider HTTPS endpoint. Rental was terminated."},
     "seaweedfs": {"result": "Functional", "summary": "An isolated S3 bucket passed put, list, get and delete; endpoint TLS was verified with the development CA."},
