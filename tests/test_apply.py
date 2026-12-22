@@ -29,6 +29,16 @@ class Client:
     def wait(self, target):
         self.waits.append(copy.deepcopy(target))
 
+    def wait_target(self, target):
+        current = self.read(target)
+        if current is None:
+            raise ApplyError("Dependent native target did not appear.")
+        return current
+
+    def wait_module(self, module):
+        self.waits.append(module.id)
+        return {"state": "enabled", "healthy": True, "evidence": [{"probe": module.id}]}
+
     @staticmethod
     def _key(target):
         return target["apiVersion"], target["kind"], target["name"], target.get("namespace")
@@ -89,13 +99,59 @@ class ApplyTests(unittest.TestCase):
         enabled = self.resources[("cozystack.io/v1alpha1", "Package", "cozystack.cozystack-platform", None)]["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"]
         self.assertEqual(enabled, ["cozystack.keda"])
 
-    def test_absent_targets_fail_before_patch(self):
+    def test_dry_run_defers_missing_generated_target(self):
         profile = copy.deepcopy(self.profile)
         for module in profile["modules"]:
             profile["modules"][module]["desired"] = "disabled"
         profile["modules"]["etcd"]["desired"] = "enabled"
-        with self.assertRaisesRegex(ApplyError, "absent"):
-            apply_profile(ROOT, profile, client=Client({}))
+        result = apply_profile(ROOT, profile, client=Client({}))
+        self.assertTrue(result["success"])
+        self.assertEqual(result["applied"][0]["state"], "deferred")
+
+    def test_execute_fails_closed_when_generated_target_never_appears(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["etcd"]["desired"] = "enabled"
+        result = apply_profile(ROOT, profile, execute=True, client=Client({}))
+        self.assertFalse(result["success"])
+        self.assertIn("did not appear", result["errors"][0]["error"])
+
+    def test_blocked_recipe_stops_before_any_patch(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["nfs-csi"]["desired"] = "enabled"
+        client = Client(self.resources)
+        with self.assertRaisesRegex(ApplyError, "Preflight failed"):
+            apply_profile(ROOT, profile, client=client)
+        self.assertEqual(client.patches, [])
+
+    def test_disabled_external_runbooks_are_reported(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        client = Client(self.resources)
+        result = apply_profile(ROOT, profile, client=client)
+        self.assertEqual(result["disabledExternalRunbooks"], ["proxmox", "runpod", "ubuntu", "vast-ai"])
+
+    def test_partial_failure_keeps_operation_evidence_and_stops(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["etcd"]["desired"] = "enabled"
+        profile["modules"]["ingress"]["desired"] = "enabled"
+
+        class FailingClient(Client):
+            def merge_patch(self, target, patch):
+                if target["name"] == "root" and patch["spec"].get("etcd") is True:
+                    raise RuntimeError("conflict")
+                return super().merge_patch(target, patch)
+
+        result = apply_profile(ROOT, profile, execute=True, client=FailingClient(self.resources))
+        self.assertFalse(result["success"])
+        self.assertEqual(result["applied"][0]["module"], "ingress")
+        self.assertEqual(result["errors"], [{"module": "etcd", "kind": "tenant-merge-patch", "error": "conflict"}])
 
 
 if __name__ == "__main__":

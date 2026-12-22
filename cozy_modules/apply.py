@@ -5,10 +5,11 @@ from __future__ import annotations
 import copy
 import json
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
-from .catalog import CatalogError, dependency_order, load_catalog
+from .catalog import CatalogError, Module, dependency_order, kubectl_status, load_catalog
 from .reconcile import RESOURCES, ReadError, read_target
 from .recipes import render_recipe
 
@@ -22,7 +23,9 @@ class KubernetesClient(Protocol):
 
     def merge_patch(self, target: Mapping[str, Any], patch: Mapping[str, Any]) -> dict[str, Any] | None: ...
 
-    def wait(self, target: Mapping[str, Any]) -> None: ...
+    def wait_target(self, target: Mapping[str, Any]) -> dict[str, Any]: ...
+
+    def wait_module(self, module: Module) -> Mapping[str, Any]: ...
 
 
 class KubectlClient:
@@ -59,22 +62,25 @@ class KubectlClient:
             raise ApplyError("Kubernetes returned an unexpected patch response.")
         return response
 
-    def wait(self, target: Mapping[str, Any]) -> None:
-        if not self.execute:
-            return
-        resource = _resource(target)
-        arguments = ["kubectl"]
-        if self.kubeconfig:
-            arguments.extend(["--kubeconfig", str(self.kubeconfig)])
-        arguments.extend(["wait", "--for=condition=Ready", f"{resource}/{target['name']}", "--timeout=180s"])
-        if target.get("namespace"):
-            arguments.extend(["-n", target["namespace"]])
-        try:
-            result = subprocess.run(arguments, capture_output=True, text=True, timeout=190)
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise ApplyError("Kubernetes readiness wait failed or timed out.") from error
-        if result.returncode:
-            raise ApplyError("Patched resource did not become Ready.")
+    def wait_target(self, target: Mapping[str, Any]) -> dict[str, Any]:
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            current = self.read(target)
+            if current is not None:
+                return current
+            time.sleep(2)
+        raise ApplyError("Dependent native target did not appear.")
+
+    def wait_module(self, module: Module) -> Mapping[str, Any]:
+        deadline = time.monotonic() + 180
+        last: Mapping[str, Any] | None = None
+        while time.monotonic() < deadline:
+            observation = kubectl_status({module.id: module}, self.kubeconfig)["modules"][module.id]
+            last = observation
+            if observation.get("healthy") is True:
+                return observation
+            time.sleep(2)
+        raise ApplyError(f"Module {module.id} did not reach the declared readiness probes: {last}")
 
 
 def apply_profile(
@@ -100,11 +106,16 @@ def apply_profile(
         ordered = dependency_order(modules, enabled)
     except CatalogError as error:
         raise ApplyError(str(error)) from error
+    _preflight(root, profile, modules, enabled)
     kubernetes = client or KubectlClient(kubeconfig, execute=execute)
     applied: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
     for module_id in ordered:
         recipe = render_recipe(root, module_id, profile)
+        if recipe["state"] in {"manual", "adopted"}:
+            skipped.extend(_skipped(module_id, operation) for operation in recipe["operations"])
+            continue
         if recipe["state"] != "ready":
             skipped.append({"module": module_id, "reason": recipe["state"], "blockers": recipe["blockers"]})
             continue
@@ -112,25 +123,39 @@ def apply_profile(
             if operation.get("apply") != "coordinator-window":
                 skipped.append(_skipped(module_id, operation))
                 continue
-            result = _apply_operation(kubernetes, operation, execute)
+            try:
+                result = _apply_operation(kubernetes, modules[module_id], operation, execute)
+            except (ApplyError, RuntimeError) as error:
+                errors.append({"module": module_id, "kind": operation.get("kind"), "error": str(error)})
+                return _result(profile, execute, applied, skipped, errors, modules)
             result["module"] = module_id
             applied.append(result)
-    return {
-        "profile": profile.get("id"),
-        "execute": execute,
-        "mode": "execute" if execute else "server-dry-run",
-        "applied": applied,
-        "skipped": skipped,
-    }
+    return _result(profile, execute, applied, skipped, errors, modules)
 
 
-def _apply_operation(client: KubernetesClient, operation: Mapping[str, Any], execute: bool) -> dict[str, Any]:
+def _apply_operation(
+    client: KubernetesClient, module: Module, operation: Mapping[str, Any], execute: bool
+) -> dict[str, Any]:
     target = operation.get("target")
     if not isinstance(target, Mapping):
         raise ApplyError("Native operation has no target.")
     target = dict(target)
     _resource(target)
-    current = _read_current(client, target)
+    try:
+        current = client.read(target)
+    except ReadError as error:
+        raise ApplyError(str(error)) from error
+    if current is None and not execute:
+        return {
+            "kind": operation["kind"],
+            "target": target,
+            "state": "deferred",
+            "reason": "Target is generated by an earlier native module and is unavailable during server dry-run.",
+        }
+    if current is None:
+        current = client.wait_target(target)
+    if not isinstance(current, dict):
+        raise ApplyError("Native operation target is absent.")
     patch = _patch_for(operation, current)
     if patch is None:
         return {"kind": operation["kind"], "target": target, "state": "in-sync"}
@@ -138,14 +163,17 @@ def _apply_operation(client: KubernetesClient, operation: Mapping[str, Any], exe
     if response is None:
         raise ApplyError("Kubernetes did not return the patched resource.")
     if execute:
-        client.wait(target)
+        evidence = client.wait_module(module)
         _read_current(client, target)
+    else:
+        evidence = None
     return {
         "kind": operation["kind"],
         "target": target,
         "state": "applied" if execute else "dry-run",
         "resourceVersion": current["metadata"]["resourceVersion"],
         "resultResourceVersion": response.get("metadata", {}).get("resourceVersion"),
+        "readiness": evidence,
     }
 
 
@@ -225,4 +253,50 @@ def _skipped(module_id: str, operation: Mapping[str, Any]) -> dict[str, Any]:
         "kind": operation.get("kind"),
         "state": "manual",
         "reason": operation.get("reason", "Operation is outside the native coordinator window."),
+    }
+
+
+def _preflight(
+    root: Path, profile: Mapping[str, Any], modules: Mapping[str, Module], enabled: list[str]
+) -> None:
+    selected = profile["modules"]
+    errors: list[str] = []
+    for module_id in enabled:
+        for dependency in modules[module_id].dependencies:
+            dependency_setting = selected.get(dependency)
+            if not isinstance(dependency_setting, Mapping) or dependency_setting.get("desired") != "enabled":
+                errors.append(f"{module_id} requires enabled dependency {dependency}")
+        rendered = render_recipe(root, module_id, profile)
+        if rendered["state"] == "blocked":
+            errors.extend(f"{module_id}: {blocker}" for blocker in rendered["blockers"])
+    if errors:
+        raise ApplyError("Preflight failed: " + "; ".join(sorted(set(errors))))
+
+
+def _result(
+    profile: Mapping[str, Any],
+    execute: bool,
+    applied: list[dict[str, Any]],
+    skipped: list[dict[str, Any]],
+    errors: list[dict[str, Any]],
+    modules: Mapping[str, Module],
+) -> dict[str, Any]:
+    disabled_external_runbooks = []
+    selected = profile.get("modules", {})
+    if isinstance(selected, Mapping):
+        for module_id, settings in selected.items():
+            if not isinstance(settings, Mapping) or settings.get("desired") == "enabled":
+                continue
+            module = modules.get(module_id)
+            if module and module.data["activation"]["kind"] == "external":
+                disabled_external_runbooks.append(module_id)
+    return {
+        "profile": profile.get("id"),
+        "execute": execute,
+        "mode": "execute" if execute else "server-dry-run",
+        "success": not errors,
+        "applied": applied,
+        "skipped": skipped,
+        "disabledExternalRunbooks": sorted(disabled_external_runbooks),
+        "errors": errors,
     }
