@@ -26,6 +26,11 @@ class ConflictError(ApplyError):
     """A resource-version guard rejected a patch."""
 
 
+CONFLICT_RETRY_WINDOW_SECONDS = 60.0
+CONFLICT_RETRY_INITIAL_BACKOFF_SECONDS = 0.25
+CONFLICT_RETRY_MAX_BACKOFF_SECONDS = 5.0
+
+
 class KubernetesClient(Protocol):
     def read(self, target: Mapping[str, Any]) -> dict[str, Any] | None: ...
 
@@ -125,8 +130,12 @@ class KubectlClient:
             if observation.get("healthy") is True:
                 if module.id != "opentelemetry":
                     return observation
-                child = self._wait_opentelemetry_child(profile)
-                return dict(observation, child=child)
+                configuration = profile.get("configuration", {})
+                opentelemetry = configuration.get("opentelemetry", {}) if isinstance(configuration, Mapping) else {}
+                child = opentelemetry.get("childTenant") if isinstance(opentelemetry, Mapping) else None
+                if child is None:
+                    return observation
+                return dict(observation, child=self._wait_opentelemetry_child(profile))
             time.sleep(2)
         raise ApplyError(f"Module {module.id} did not reach the declared readiness probes: {last}")
 
@@ -278,7 +287,12 @@ def _apply_operation(
         raise ApplyError("Native operation target is absent.")
     original = copy.deepcopy(current)
     attempts: list[dict[str, Any]] = []
-    for attempt in range(1, 4):
+    retry_deadline = time.monotonic() + CONFLICT_RETRY_WINDOW_SECONDS
+    attempt = 0
+    while True:
+        if attempts and time.monotonic() >= retry_deadline:
+            raise ApplyError("Resource-version conflict retry window of 60 seconds elapsed.", evidence=attempts)
+        attempt += 1
         patch = _patch_for(operation, current)
         if patch is None:
             return {
@@ -302,9 +316,16 @@ def _apply_operation(
                     "Concurrent update changed a field managed by this operation: " + ", ".join(divergent),
                     evidence=attempts,
                 ) from error
-            if attempt == 3:
-                raise ApplyError("Resource-version conflict retry limit reached.", evidence=attempts) from error
-            time.sleep(0.25 * attempt)
+            remaining = retry_deadline - time.monotonic()
+            if remaining <= 0:
+                raise ApplyError("Resource-version conflict retry window of 60 seconds elapsed.", evidence=attempts) from error
+            delay = min(
+                CONFLICT_RETRY_INITIAL_BACKOFF_SECONDS * (2 ** min(attempt - 1, 5)),
+                CONFLICT_RETRY_MAX_BACKOFF_SECONDS,
+                remaining,
+            )
+            attempts[-1]["retryDelaySeconds"] = round(delay, 3)
+            time.sleep(delay)
             continue
         if response is None:
             raise ApplyError("Kubernetes did not return the patched resource.", evidence=attempts)
@@ -317,7 +338,6 @@ def _apply_operation(
             "resultResourceVersion": response.get("metadata", {}).get("resourceVersion"),
             "attempts": attempts,
         }
-    raise ApplyError("Unexpected conflict recovery exit.", evidence=attempts)
 
 
 def _create_tenant_if_requested(

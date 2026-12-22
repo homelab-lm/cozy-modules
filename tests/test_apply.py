@@ -284,6 +284,18 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(result["child"]["namespace"], "tenant-cleantracing")
         child_wait.assert_called_once_with(profile)
 
+    def test_opentelemetry_wait_only_checks_root_when_child_is_not_configured(self):
+        modules = load_catalog(ROOT)
+        profile = copy.deepcopy(self.profile)
+        profile["configuration"]["opentelemetry"].pop("childTenant", None)
+        client = KubectlClient(timeout_seconds=1)
+        with patch("cozy_modules.apply.kubectl_status", return_value={"modules": {"opentelemetry": {"healthy": True}}}), patch.object(
+            client, "_wait_opentelemetry_child"
+        ) as child_wait:
+            result = client.wait_module(modules["opentelemetry"], profile)
+        self.assertTrue(result["healthy"])
+        child_wait.assert_not_called()
+
     def test_conflict_retries_after_only_status_metadata_changes(self):
         profile = copy.deepcopy(self.profile)
         for module in profile["modules"]:
@@ -308,6 +320,40 @@ class ApplyTests(unittest.TestCase):
         attempts = result["applied"][0]["attempts"]
         self.assertEqual([item["outcome"] for item in attempts], ["conflict", "patched"])
         self.assertTrue(self.resources[("apps.cozystack.io/v1alpha1", "Tenant", "root", "tenant-root")]["spec"]["etcd"])
+
+    def test_conflicts_retry_with_backoff_until_the_60_second_window(self):
+        profile = copy.deepcopy(self.profile)
+        for module in profile["modules"]:
+            profile["modules"][module]["desired"] = "disabled"
+        profile["modules"]["etcd"]["desired"] = "enabled"
+        now = 0.0
+
+        def monotonic():
+            return now
+
+        def sleep(delay):
+            nonlocal now
+            now += delay
+
+        class AlwaysConflict(Client):
+            def merge_patch(self, target, patch):
+                current = self.resources[self._key(target)]
+                current["metadata"]["resourceVersion"] = str(int(current["metadata"]["resourceVersion"]) + 1)
+                raise ConflictError("simulated conflict")
+
+        with patch("cozy_modules.apply.time.monotonic", side_effect=monotonic), patch(
+            "cozy_modules.apply.time.sleep", side_effect=sleep
+        ):
+            result = apply_profile(ROOT, profile, execute=True, client=AlwaysConflict(self.resources))
+
+        self.assertFalse(result["success"])
+        error = result["errors"][0]
+        self.assertIn("60 seconds elapsed", error["error"])
+        attempts = error["attempts"]
+        self.assertGreater(len(attempts), 3)
+        self.assertTrue(all(item["outcome"] == "conflict" for item in attempts))
+        self.assertLessEqual(now, 60.0)
+        self.assertGreaterEqual(now, 59.0)
 
     def test_conflict_rejects_divergent_managed_spec_field(self):
         profile = copy.deepcopy(self.profile)
