@@ -109,12 +109,16 @@ def install_manager(profile: dict, kubeconfig: Path, *, execute: bool) -> dict:
                            "--timeout=10m"], timeout=610)
     run_command(kubectl + ["-n", NAMESPACE, "rollout", "status", "deployment/cozy-modules-manager",
                            "--timeout=5m"], timeout=310)
-    identity_resources = ["keycloakclients.v1.edp.epam.com/cozy-modules-manager"]
+    identity_resources = {"keycloakclients.v1.edp.epam.com/cozy-modules-manager": "Ready"}
     if profile["delivery"]["auth"].get("bootstrapUser", {}).get("enabled"):
-        identity_resources.append("keycloakrealmusers.v1.edp.epam.com/cozy-modules-bootstrap-user")
-    for identity_resource in identity_resources:
-        run_command(kubectl + ["-n", NAMESPACE, "wait", "--for=condition=Ready", identity_resource,
+        identity_resources["keycloakrealmusers.v1.edp.epam.com/cozy-modules-bootstrap-user"] = "PasswordSynced"
+    for identity_resource, condition in identity_resources.items():
+        run_command(kubectl + ["-n", NAMESPACE, "wait", f"--for=condition={condition}", identity_resource,
                                "--timeout=5m"], timeout=310)
+        if condition == "PasswordSynced":
+            user = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", identity_resource, "-o", "json"]))
+            if user.get("status", {}).get("value") != "OK":
+                raise ApplyError("Keycloak bootstrap user reconciliation is not OK")
     release = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", "helmrelease", "manager", "-o", "json"]))
     deployment = json.loads(run_command(kubectl + ["-n", NAMESPACE, "get", "deployment",
                                                   "cozy-modules-manager", "-o", "json"]))

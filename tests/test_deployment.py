@@ -62,6 +62,8 @@ class ManagerDeploymentTest(unittest.TestCase):
                 return json.dumps({"status": {"lastAttemptedRevision": "0.3.0"}})
             if "get" in command and "deployment" in command:
                 return json.dumps({"spec": {"template": {"spec": {"containers": [{"name": "manager", "image": image}]}}}, "status": {"readyReplicas": 1}})
+            if "get" in command and "keycloakrealmusers.v1.edp.epam.com/cozy-modules-bootstrap-user" in command:
+                return json.dumps({"status": {"value": "OK"}})
             return ""
         self.profile["delivery"]["auth"] = {"bootstrapUser": {"enabled": True}}
         with patch("cozy_modules.deployment.run_command", side_effect=response) as command:
