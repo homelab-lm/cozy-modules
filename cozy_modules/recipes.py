@@ -119,7 +119,10 @@ def render_recipe(root: Path, module_id: str, profile: Mapping[str, Any]) -> dic
     desired = settings.get("desired") if isinstance(settings, dict) else None
     configuration = profile.get("configuration", {})
     config = configuration.get(module_id, {}) if isinstance(configuration, dict) else {}
-    blockers = _configuration_blockers(recipe, config, desired)
+    blockers = _validate_profile_configuration(recipe, config, module_id)
+    blockers.extend(_configuration_blockers(recipe, config, desired))
+    if isinstance(configuration, dict):
+        blockers.extend(_gpu_ownership_conflicts(profile, configuration))
     state = _render_state(recipe, desired, blockers)
     operations = []
     if desired == "enabled" and not blockers:
@@ -186,6 +189,8 @@ def _resolve_operation(operation: Mapping[str, Any], config: Mapping[str, Any]) 
     resolved = _resolve_value(operation, config)
     if "mergePatchTemplate" in resolved:
         resolved["mergePatch"] = resolved.pop("mergePatchTemplate")
+    if "manifestTemplate" in resolved:
+        resolved["manifest"] = resolved.pop("manifestTemplate")
     return resolved
 
 
@@ -239,32 +244,56 @@ def _wrong_types(value: Mapping[str, Any], schema: Mapping[str, Any], prefix: st
             errors.append(f"{path} must be an integer")
         elif descriptor == "number" and (not isinstance(item, (int, float)) or isinstance(item, bool)):
             errors.append(f"{path} must be a number")
-        elif isinstance(descriptor, str) and descriptor.startswith("array") and not isinstance(item, list):
-            errors.append(f"{path} must be an array")
+        elif isinstance(descriptor, str) and descriptor.startswith("array"):
+            if not isinstance(item, list):
+                errors.append(f"{path} must be an array")
+            elif not all(isinstance(entry, str) and entry for entry in item):
+                errors.append(f"{path} must contain non-empty strings")
         elif isinstance(descriptor, str) and not descriptor.startswith(("integer", "number", "array")) and not isinstance(item, str):
             errors.append(f"{path} must be a string")
     return errors
 
 
 def _gpu_ownership_conflicts(profile: Mapping[str, Any], configuration: Mapping[str, Any]) -> list[str]:
-    """Only one local GPU ownership substrate may be configured at a time."""
-    selected: list[str] = []
+    """Reject only conflicting ownership modes pointed at the same host."""
+    selected: dict[str, list[str]] = {}
     paths = {
-        "cozystack-baremetal": "ownershipMode",
-        "ubuntu": "mode",
-        "proxmox": "mode",
+        "cozystack-baremetal": ("gpuHostInventoryRef", "ownershipMode"),
+        "ubuntu": ("hostInventoryRef", "mode"),
+        "proxmox": ("hostInventoryRef", "mode"),
     }
     modules = profile.get("modules", {})
-    for module_id, path in paths.items():
+    for module_id, (host_path, mode_path) in paths.items():
         settings = modules.get(module_id, {}) if isinstance(modules, dict) else {}
-        value = _lookup(configuration.get(module_id, {}), path)
+        config = configuration.get(module_id, {})
+        host = _lookup(config, host_path) if isinstance(config, dict) else None
+        mode = _lookup(config, mode_path) if isinstance(config, dict) else None
         if (
             isinstance(settings, dict)
             and settings.get("desired") == "enabled"
-            and value is not None
-            and not (isinstance(value, str) and value.startswith("<required:"))
+            and isinstance(host, str)
+            and not host.startswith("<required:")
+            and isinstance(mode, str)
+            and not mode.startswith("<required:")
         ):
-            selected.append(module_id)
-    if len(selected) > 1:
-        return ["profile: configure exactly one local GPU ownership path: " + ", ".join(selected)]
-    return []
+            selected.setdefault(host, []).append(f"{module_id}={mode}")
+    errors = [
+        f"profile: conflicting local GPU ownership for {host}: {', '.join(modes)}"
+        for host, modes in sorted(selected.items())
+        if len(modes) > 1
+    ]
+    hami_settings = modules.get("hami", {}) if isinstance(modules, dict) else {}
+    hami = configuration.get("hami", {})
+    nvidia = configuration.get("nvidia-gpu-operator", {})
+    hami_variant = _lookup(hami, "gpuOperatorVariant") if isinstance(hami, dict) else None
+    nvidia_variant = _lookup(nvidia, "variant") if isinstance(nvidia, dict) else None
+    if (
+        isinstance(hami_settings, dict)
+        and hami_settings.get("desired") == "enabled"
+        and hami_variant == "default"
+        and isinstance(nvidia_variant, str)
+        and not nvidia_variant.startswith("<required:")
+        and nvidia_variant != "default"
+    ):
+        errors.append("profile: HAMi requires nvidia-gpu-operator variant default")
+    return errors

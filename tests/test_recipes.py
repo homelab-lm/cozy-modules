@@ -50,7 +50,7 @@ class RecipeTests(unittest.TestCase):
 
     def test_storage_templates_resolve_without_secret_values(self) -> None:
         rendered = render_recipe(ROOT, "velero", self.laboratory)
-        template = rendered["operations"][1]["manifestTemplate"]
+        template = rendered["operations"][1]["manifest"]
         self.assertEqual(template["kind"], "BackupStorageLocation")
         self.assertEqual(template["spec"]["credential"]["name"], "cozy-backups-creds")
         self.assertNotIn("data", template)
@@ -83,7 +83,7 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(rendered["operations"], [])
         self.assertIn("must be one of default, vgpu, container", rendered["blockers"][0])
 
-    def test_multiple_configured_local_gpu_paths_are_rejected(self) -> None:
+    def test_same_host_gpu_paths_are_rejected(self) -> None:
         profile = deepcopy(self.production)
         for module_id, config in {
             "cozystack-baremetal": {
@@ -92,14 +92,59 @@ class RecipeTests(unittest.TestCase):
                 "maintenanceWindowRef": "private://windows/a",
             },
             "ubuntu": {
-                "hostInventoryRef": "private://assets/b",
+                "hostInventoryRef": "private://assets/a",
                 "mode": "inference-endpoint",
                 "networkPolicyRef": "private://network/b",
             },
         }.items():
             profile["configuration"][module_id] = config
         errors = validate_recipes(ROOT, self.modules, profile)
-        self.assertIn("profile: configure exactly one local GPU ownership path: cozystack-baremetal, ubuntu", errors)
+        self.assertIn(
+            "profile: conflicting local GPU ownership for private://assets/a: cozystack-baremetal=default, ubuntu=inference-endpoint",
+            errors,
+        )
+
+    def test_distinct_host_gpu_paths_are_allowed(self) -> None:
+        profile = deepcopy(self.production)
+        profile["configuration"]["cozystack-baremetal"] = {
+            "gpuHostInventoryRef": "private://assets/a",
+            "ownershipMode": "default",
+            "maintenanceWindowRef": "private://windows/a",
+        }
+        profile["configuration"]["ubuntu"] = {
+            "hostInventoryRef": "private://assets/b",
+            "mode": "inference-endpoint",
+            "networkPolicyRef": "private://network/b",
+        }
+        errors = validate_recipes(ROOT, self.modules, profile)
+        self.assertFalse(any("local GPU ownership" in error for error in errors))
+
+    def test_hami_rejects_a_non_default_operator_variant(self) -> None:
+        profile = deepcopy(self.laboratory)
+        profile["modules"]["hami"]["desired"] = "enabled"
+        profile["modules"]["nvidia-gpu-operator"]["desired"] = "enabled"
+        profile["configuration"]["nvidia-gpu-operator"] = {
+            "variant": "container",
+            "nodeSelector": "gpu.example.invalid/host=one",
+            "gpuOwnershipRef": "private://assets/gpu-host-one",
+        }
+        rendered = render_recipe(ROOT, "hami", profile)
+        self.assertEqual(rendered["state"], "blocked")
+        self.assertIn("profile: HAMi requires nvidia-gpu-operator variant default", rendered["blockers"])
+
+    def test_direct_render_blocks_unknown_and_wrong_typed_configuration(self) -> None:
+        profile = deepcopy(self.laboratory)
+        profile["configuration"]["hubble"] = {
+            "clusterDomain": "cozy.local",
+            "metrics": ["dns", 1],
+            "privacyReview": "lab",
+            "unknown": "nope",
+        }
+        rendered = render_recipe(ROOT, "hubble", profile)
+        self.assertEqual(rendered["state"], "blocked")
+        self.assertIn("profile: configuration.hubble.unknown is not declared by the recipe", rendered["blockers"])
+        self.assertIn("profile: configuration.hubble.metrics must contain non-empty strings", rendered["blockers"])
+        self.assertEqual(rendered["operations"], [])
 
     def test_adopted_and_external_recipes_do_not_claim_installation(self) -> None:
         self.assertEqual(render_recipe(ROOT, "knative", self.laboratory)["state"], "adopted")
