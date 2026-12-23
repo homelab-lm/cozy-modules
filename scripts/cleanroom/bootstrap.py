@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
-from vm_control import restart_unreachable_test_vm, set_boot_order
+from vm_control import restart_unreachable_test_vm, set_boot_order, set_disk_limits
 
 
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
@@ -151,6 +151,7 @@ def main() -> None:
     for host, vmids in VM_HOSTS.items():
         for vmid in vmids:
             set_boot_order(host, vmid)
+            set_disk_limits(host, vmid)
     start_stopped_vms()
     wait_existing_talos(talosconfig)
     reset_test_nodes(talosconfig)
