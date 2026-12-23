@@ -496,6 +496,36 @@ class ParallelApplyTests(unittest.TestCase):
         self.assertEqual(overlaps[-1], ("hubble", ["hubble"]))
         self.assertTrue(all("hubble" not in together for module_id, together in overlaps if module_id != "hubble"))
 
+    def test_manager_dependencies_take_the_first_free_slots(self):
+        self.enable("etcd", "gateway", "keycloak")
+
+        class SlowClient(Client):
+            def wait_module(self, module, profile):
+                import time
+                time.sleep(0.1)
+                return super().wait_module(module, profile)
+
+        result = apply_profile(ROOT, self.profile, execute=True, client=SlowClient(self.resources), max_parallel=2)
+        self.assertTrue(result["success"], result["errors"])
+        started = {item["module"]: item["startedAtSeconds"] for item in result["timings"]}
+        self.assertLess(started["keycloak"], 0.09)
+        self.assertLess(started["etcd"], 0.09)
+        self.assertGreaterEqual(started["gateway"], 0.09)
+
+    def test_start_order_ranks_manager_dependencies_then_most_awaited_modules(self):
+        from cozy_modules.apply import start_order
+        from cozy_modules.catalog import dependency_order, load_catalog
+        modules = load_catalog(ROOT)
+        ordered = dependency_order(modules, ["ingress", "monitoring", "etcd", "seaweedfs", "nfs-csi", "velero",
+                                             "gateway", "hubble", "keycloak", "opentelemetry", "keda"])
+        ranked = start_order(modules, ordered)
+        self.assertEqual(ranked[:4], ["ingress", "keycloak", "monitoring", "seaweedfs"])
+        self.assertEqual(ranked[4:], [module_id for module_id in ordered if module_id not in ranked[:4]])
+
+    def test_seaweedfs_starts_without_waiting_for_monitoring(self):
+        from cozy_modules.catalog import load_catalog
+        self.assertEqual(list(load_catalog(ROOT)["seaweedfs"].dependencies), ["ingress"])
+
     def test_execute_reports_when_each_module_started_and_became_ready(self):
         self.enable("etcd", "keda")
         result = apply_profile(ROOT, self.profile, execute=True, client=Client(self.resources))

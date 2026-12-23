@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from .apply import DEFAULT_MAX_PARALLEL, ApplyError, apply_profile
+from .apply import DEFAULT_MAX_PARALLEL, MANAGER_DEPENDENCIES, ApplyError, apply_profile
 from .catalog import load_profile, read_json
 from .deployment import assert_cluster, install_manager
 from .preflight import preflight
@@ -35,7 +35,7 @@ def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool
         result["preflight"] = preflight(root, profile_path, kubeconfig=kubeconfig)
         result["native"] = apply_profile(root, profile, kubeconfig=kubeconfig, execute=execute, max_parallel=max_parallel)
         native = result["native"]
-        manager_dependencies_ready = {"ingress", "keycloak"}.issubset(native.get("readyModules", []))
+        manager_dependencies_ready = MANAGER_DEPENDENCIES.issubset(native.get("readyModules", []))
         if (not execute and native["success"]) or (execute and manager_dependencies_ready):
             result["manager"] = install_manager(profile, kubeconfig, execute=execute)
             if execute:
