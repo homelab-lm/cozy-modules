@@ -448,6 +448,29 @@ class ParallelApplyTests(unittest.TestCase):
         self.assertLess(events.index(("ready", "monitoring")), tracing_write)
         self.assertEqual(set(result["readyModules"]), {"monitoring", "opentelemetry", "keda"})
 
+    def platform_writes(self, client):
+        return [patch_body["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"]
+                for target, patch_body in client.patches if target["name"] == "cozystack.cozystack-platform"]
+
+    def test_packages_that_start_together_are_enabled_by_one_write(self):
+        self.enable("keda", "nfs-csi")
+        self.profile["configuration"]["nfs-csi"] = {"nfs": {"server": "nfs.test", "export": "/exports/test"}, "storageClass": "nfs-test"}
+        client = Client(self.resources)
+        result = apply_profile(ROOT, self.profile, execute=True, client=client, max_parallel=4)
+        self.assertTrue(result["success"], result["errors"])
+        self.assertEqual([sorted(entries) for entries in self.platform_writes(client)], [["cozystack.keda", "cozystack.nfs-driver"]])
+        self.assertEqual(sorted(result["readyModules"]), ["keda", "nfs-csi"])
+        states = sorted(item["state"] for item in result["applied"] if item["kind"] == "package-enable")
+        self.assertEqual(states, ["applied", "in-sync"])
+
+    def test_one_by_one_apply_keeps_one_write_per_package(self):
+        self.enable("keda", "nfs-csi")
+        self.profile["configuration"]["nfs-csi"] = {"nfs": {"server": "nfs.test", "export": "/exports/test"}, "storageClass": "nfs-test"}
+        client = Client(self.resources)
+        result = apply_profile(ROOT, self.profile, execute=True, client=client, max_parallel=1)
+        self.assertTrue(result["success"], result["errors"])
+        self.assertEqual(len(self.platform_writes(client)), 2)
+
     def test_execute_reports_when_each_module_started_and_became_ready(self):
         self.enable("etcd", "keda")
         result = apply_profile(ROOT, self.profile, execute=True, client=Client(self.resources))

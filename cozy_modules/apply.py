@@ -203,6 +203,34 @@ def apply_profile(
     failed_modules: set[str] = set()
     # Native writes stay serialized; only the readiness waits of independent modules overlap.
     writes = threading.Lock()
+    recipes = {module_id: render_recipe(root, module_id, profile) for module_id in ordered}
+    # List entries that modules about to start will add to the same resource, so one write carries them all.
+    queued_entries: dict[tuple[Any, ...], dict[str, list[Any]]] = {}
+
+    def list_key(operation: Mapping[str, Any]) -> tuple[Any, ...] | None:
+        policy, target = operation.get("ensureListContains"), operation.get("target")
+        if (operation.get("apply") != "coordinator-window" or not isinstance(policy, Mapping)
+                or not isinstance(target, Mapping) or not isinstance(policy.get("values"), list)):
+            return None
+        return (target.get("apiVersion"), target.get("kind"), target.get("name"), target.get("namespace"), policy.get("path"))
+
+    def queue_entries(module_id: str) -> None:
+        if recipes[module_id]["state"] != "ready":
+            return
+        for operation in recipes[module_id]["operations"]:
+            key = list_key(operation)
+            if key is not None:
+                queued_entries.setdefault(key, {})[module_id] = list(operation["ensureListContains"]["values"])
+
+    def with_queued_entries(module_id: str, operation: Mapping[str, Any]) -> Mapping[str, Any]:
+        key = list_key(operation)
+        if key is None:
+            return operation
+        values = list(operation["ensureListContains"]["values"])
+        for other, entries in queued_entries.get(key, {}).items():
+            if other != module_id:
+                values.extend(entry for entry in entries if entry not in values)
+        return dict(operation, ensureListContains=dict(operation["ensureListContains"], values=values))
 
     def elapsed() -> float:
         return round(time.monotonic() - started, 3)
@@ -211,11 +239,13 @@ def apply_profile(
         outcome: dict[str, Any] = {"applied": [], "skipped": [], "errors": [], "ready": False,
                                    "timing": {"module": module_id, "startedAtSeconds": elapsed()}}
         outcomes[module_id] = outcome
-        recipe = render_recipe(root, module_id, profile)
+        recipe = recipes[module_id]
         with writes:
             failed_dependencies = [dependency for dependency in modules[module_id].dependencies if dependency in failed_modules]
             if failed_dependencies:
                 failed_modules.add(module_id)
+                for entries in queued_entries.values():
+                    entries.pop(module_id, None)
                 outcome["skipped"].append({
                     "module": module_id,
                     "state": "blocked-by-failed-dependency",
@@ -241,7 +271,8 @@ def apply_profile(
                         and item.get("target") == operation.get("target")
                         for item in module_applied
                     )
-                    result = _apply_operation(kubernetes, modules[module_id], operation, execute, created_target=created_target)
+                    result = _apply_operation(kubernetes, modules[module_id], with_queued_entries(module_id, operation),
+                                              execute, created_target=created_target)
                 except (ApplyError, RuntimeError) as error:
                     outcome["errors"].append({
                         "module": module_id,
@@ -250,6 +281,8 @@ def apply_profile(
                         "attempts": getattr(error, "evidence", []),
                     })
                     failed_modules.add(module_id)
+                    for entries in queued_entries.values():
+                        entries.pop(module_id, None)
                     return
                 result["module"] = module_id
                 module_applied.append(result)
@@ -278,10 +311,15 @@ def apply_profile(
         with ThreadPoolExecutor(max_workers=max_parallel) as pool:
             running: dict[Future[None], str] = {}
             while remaining or running:
-                for module_id in list(remaining):
-                    # A module starts once every enabled dependency has finished, ready or not.
-                    if len(running) < max_parallel and all(
-                            dependency in finished or dependency not in ordered for dependency in modules[module_id].dependencies):
+                # A module can start once every enabled dependency has finished, ready or not.
+                startable = [module_id for module_id in remaining if all(
+                    dependency in finished or dependency not in ordered for dependency in modules[module_id].dependencies)]
+                with writes:
+                    for module_id in startable:
+                        if not any(dependency in failed_modules for dependency in modules[module_id].dependencies):
+                            queue_entries(module_id)
+                for module_id in startable:
+                    if len(running) < max_parallel:
                         remaining.remove(module_id)
                         running[pool.submit(run_module, module_id)] = module_id
                 if not running:
