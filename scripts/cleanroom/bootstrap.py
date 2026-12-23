@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from vm_control import restart_unreachable_test_vm
 
 
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
@@ -81,12 +82,22 @@ def reset_test_nodes(talosconfig: Path) -> None:
 
 
 def wait_existing_talos(talosconfig: Path) -> None:
-    def all_nodes_ready() -> bool:
+    def node_ready(node: str) -> bool:
         result = run(["talosctl", "version", "--talosconfig", str(talosconfig),
-                      "--endpoints", ",".join(NODES), "--nodes", ",".join(NODES)], check=False, timeout=30)
+                      "--endpoints", node, "--nodes", node], check=False, timeout=30)
         return result.returncode == 0
 
-    wait_for(all_nodes_ready, 600, "Talos API on all three base nodes")
+    missing = []
+    for index, node in enumerate(NODES, start=1):
+        try:
+            wait_for(lambda n=node: node_ready(n), 120, f"Talos API at {node}")
+        except RuntimeError:
+            missing.append((index, node))
+    for index, node in missing:
+        vmid = {1: 9201, 2: 9202, 3: 9203}[index]
+        host = next(name for name, vmids in VM_HOSTS.items() if vmid in vmids)
+        restart_unreachable_test_vm(talosconfig, host, vmid, node)
+    wait_for(lambda: all(node_ready(node) for node in NODES), 600, "Talos API on all three base nodes")
 
 
 def find_lease(index: int, private: Path, edge_host: str):

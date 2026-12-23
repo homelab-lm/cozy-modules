@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "scripts/cleanroom"))
 SPEC = importlib.util.spec_from_file_location("cleanroom_bootstrap", ROOT / "scripts/cleanroom/bootstrap.py")
 bootstrap = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader

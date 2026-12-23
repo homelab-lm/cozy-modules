@@ -16,6 +16,18 @@ SPEC.loader.exec_module(control)
 class CleanroomVMControlTests(unittest.TestCase):
     @patch("cleanroom_vm_control.time.sleep")
     @patch("cleanroom_vm_control.run")
+    def test_restarts_an_unreachable_test_vm_with_talos_then_qm_stop_fallback(self, run, _sleep):
+        ok = type("Result", (), {"returncode": 0, "stdout": ""})()
+        running = type("Result", (), {"returncode": 0, "stdout": "status: running"})()
+        run.side_effect = [ok, *([running] * 13), ok, ok]
+        control.restart_unreachable_test_vm(Path("/private/talosconfig"), "pve-r630", 9201, "10.0.91.151")
+        calls = [item.args[0] for item in run.call_args_list]
+        self.assertTrue(all(flag in calls[0] for flag in ("shutdown", "--force", "--wait=false")))
+        self.assertIn("qm stop 9201", calls[-2][-1])
+        self.assertIn("qm start 9201", calls[-1][-1])
+
+    @patch("cleanroom_vm_control.time.sleep")
+    @patch("cleanroom_vm_control.run")
     def test_uses_talos_shutdown_and_falls_back_to_qm_stop_after_two_minutes(self, run, _sleep):
         running_status = type("Result", (), {"returncode": 0, "stdout": "status: running"})()
         stopped_status = type("Result", (), {"returncode": 0, "stdout": "status: stopped"})()

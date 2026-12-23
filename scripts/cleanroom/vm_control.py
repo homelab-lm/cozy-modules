@@ -42,3 +42,19 @@ def stop_test_vms(talosconfig: Path) -> None:
             still_running.append(str(vmid))
     if still_running:
         raise RuntimeError("Unable to stop cleanroom test VMs: " + ", ".join(still_running))
+
+
+def restart_unreachable_test_vm(talosconfig: Path, host: str, vmid: int, node: str) -> None:
+    run(["talosctl", "shutdown", "--force", "--wait=false", "--talosconfig", str(talosconfig),
+         "--nodes", node, "--endpoints", node], timeout=20, check=False)
+    stopped = False
+    for attempt in range(13):
+        status = run(["ssh", "-o", "BatchMode=yes", host, f"qm status {vmid}"], timeout=20).stdout
+        if "status: stopped" in status:
+            stopped = True
+            break
+        if attempt < 12:
+            time.sleep(10)
+    if not stopped:
+        run(["ssh", "-o", "BatchMode=yes", host, f"qm stop {vmid}"], timeout=30)
+    run(["ssh", "-o", "BatchMode=yes", host, f"qm start {vmid}"], timeout=30)
