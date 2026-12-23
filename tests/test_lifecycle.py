@@ -3,7 +3,9 @@ import unittest
 from unittest.mock import patch
 
 from cozy_modules.catalog import load_profile
-from cozy_modules.lifecycle import LifecycleError, _orphan_pvcs, disable_modules
+from cozy_modules.lifecycle import (
+    LifecycleError, _cleanup_cleanroom_otel_pvcs, _delete_owned_package, _orphan_pvcs, disable_modules,
+)
 
 
 ROOT = Path(__file__).parents[1]
@@ -47,6 +49,41 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(LifecycleError, "tenant key-value data"):
             disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["etcd"], execute=True)
 
+    @patch("cozy_modules.lifecycle.subprocess.run")
+    def test_removes_only_the_allowlisted_module_package(self, run):
+        run.return_value = type("Result", (), {"returncode": 0, "stdout": ""})()
+        class GonePackageClient:
+            @staticmethod
+            def read(_target):
+                return None
+
+        _delete_owned_package(GonePackageClient(), Path("/tmp/kubeconfig"), "velero")
+        command = run.call_args.args[0]
+        self.assertEqual(command[-3:], ["cozystack.velero", "--ignore-not-found", "--wait=false"])
+        self.assertIn("packages.cozystack.io", command)
+
+    @patch("cozy_modules.lifecycle.time.sleep")
+    @patch("cozy_modules.lifecycle.subprocess.run")
+    def test_cleanroom_otel_cleanup_deletes_only_its_trace_pvcs(self, run, _sleep):
+        import json
+        before = {"items": [
+            {"metadata": {"name": "vtstorage-db-vtstorage-generic-0"}},
+            {"metadata": {"name": "vtstorage-db-vtstorage-generic-1"}},
+            {"metadata": {"name": "unrelated-grafana"}},
+        ]}
+        after = {"items": []}
+        run.side_effect = [
+            type("Result", (), {"returncode": 0, "stdout": json.dumps(before)})(),
+            type("Result", (), {"returncode": 0, "stdout": ""})(),
+            type("Result", (), {"returncode": 0, "stdout": ""})(),
+            type("Result", (), {"returncode": 0, "stdout": json.dumps(after)})(),
+        ]
+        _cleanup_cleanroom_otel_pvcs(Path("/tmp/kubeconfig"), {
+            "id": "cleanroom", "configuration": {"opentelemetry": {"rootMonitoring": {"namespace": "tenant-root"}}},
+        })
+        deleted = [item.args[0][item.args[0].index("delete") + 2] for item in run.call_args_list if "delete" in item.args[0]]
+        self.assertEqual(deleted, ["vtstorage-db-vtstorage-generic-0", "vtstorage-db-vtstorage-generic-1"])
+
     @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {
         "ingress": {"healthy": True}, "seaweedfs": {"healthy": True}}})
     def test_reverse_dependency_blocks_ingress(self, _status):
@@ -63,13 +100,27 @@ class LifecycleTests(unittest.TestCase):
                 "spec": {"claimRef": {"namespace": "tenant-root", "name": "vtstorage-generic"}},
             }]})})(),
         ]
-        self.assertEqual(_orphan_pvcs(Path("/tmp/kubeconfig")), ["PV pvc-abc (released claim tenant-root/vtstorage-generic)"])
+        self.assertEqual(_orphan_pvcs(Path("/tmp/kubeconfig"), {"opentelemetry"}),
+                         ["PV pvc-abc (released claim tenant-root/vtstorage-generic)"])
+
+    @patch("cozy_modules.lifecycle.subprocess.run")
+    def test_volume_verification_only_checks_requested_modules(self, run):
+        import json
+        run.side_effect = [
+            type("Result", (), {"returncode": 0, "stdout": json.dumps({"items": [{
+                "metadata": {"namespace": "tenant-root", "name": "vtstorage-db-vtstorage-generic-0"},
+                "spec": {"storageClassName": "replicated"},
+            }]})})(),
+            type("Result", (), {"returncode": 0, "stdout": json.dumps({"items": []})})(),
+        ]
+        self.assertEqual(_orphan_pvcs(Path("/tmp/kubeconfig"), {"velero"}), [])
 
     @patch("cozy_modules.lifecycle._orphan_pvcs", return_value=[])
     @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {}})
     @patch("cozy_modules.lifecycle.KubectlClient", FakeClient)
     def test_execute_removes_only_selected_package_and_verifies_cleanup(self, _status, _pvcs):
-        with patch("cozy_modules.lifecycle._read_probe", return_value={"state": "not-found"}):
+        with patch("cozy_modules.lifecycle._read_probe", return_value={"state": "not-found"}), \
+             patch("cozy_modules.lifecycle._delete_owned_package"):
             result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda"], execute=True)
         self.assertTrue(result["success"])
         self.assertEqual(result["mode"], "execute")

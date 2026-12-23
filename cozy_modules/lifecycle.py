@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 from .apply import ApplyError, KubectlClient
 from .catalog import Module, _read_probe, dependency_order, kubectl_status, load_catalog
-from .reconcile import read_target
+from .reconcile import ReadError
 
 
 DISABLEABLE = {"keda", "nfs-csi", "velero", "hubble", "gateway", "ingress", "opentelemetry"}
@@ -20,7 +20,12 @@ PROTECTED = {
     "monitoring": "metrics, logs, alert state, and persistent data may be deleted",
     "keycloak": "realms, users, and authentication state may be deleted",
 }
-WAIT_SECONDS = 1200
+WAIT_SECONDS = 300
+PACKAGE_RESOURCES = {
+    "keda": "cozystack.keda",
+    "nfs-csi": "cozystack.nfs-driver",
+    "velero": "cozystack.velero",
+}
 
 
 class LifecycleError(RuntimeError):
@@ -92,6 +97,70 @@ def _resource_target(probe: Mapping[str, Any]) -> dict[str, Any]:
     return {"apiVersion": api, "kind": kind, "name": probe["name"], "namespace": probe["namespace"]}
 
 
+def _read_activation_target(client: KubectlClient, target: Mapping[str, Any], module_id: str) -> dict[str, Any] | None:
+    last_error = None
+    for attempt in range(3):
+        try:
+            return client.read(target)
+        except ReadError as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(1)
+    raise LifecycleError(f"Cannot read {module_id} activation target after retries") from last_error
+
+
+def _delete_owned_package(client: KubectlClient, kubeconfig: Path, module_id: str) -> None:
+    package_name = PACKAGE_RESOURCES[module_id]
+    target = {"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": package_name}
+    result = subprocess.run(
+        ["kubectl", "--kubeconfig", str(kubeconfig), "delete", "packages.cozystack.io", package_name,
+         "--ignore-not-found", "--wait=false"],
+        capture_output=True, text=True, timeout=30,
+    )
+    if result.returncode:
+        raise LifecycleError(f"Cannot remove module-owned Package {package_name}")
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            if client.read(target) is None:
+                return
+        except ReadError:
+            pass
+        time.sleep(5)
+    raise LifecycleError(f"Module-owned Package {package_name} did not disappear")
+
+
+def _cleanup_cleanroom_otel_pvcs(kubeconfig: Path, profile: Mapping[str, Any]) -> None:
+    if profile.get("id") != "cleanroom":
+        return
+    monitoring = _nested(profile.get("configuration", {}), "opentelemetry.rootMonitoring")
+    namespace = monitoring.get("namespace")
+    if not isinstance(namespace, str):
+        raise LifecycleError("Cleanroom OpenTelemetry namespace is invalid")
+
+    def matching_pvcs() -> list[str]:
+        result = subprocess.run(["kubectl", "--kubeconfig", str(kubeconfig), "get", "pvc", "-n", namespace, "-o", "json"],
+                                capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            raise LifecycleError("Cannot inspect cleanroom OpenTelemetry PVCs")
+        items = json.loads(result.stdout).get("items", [])
+        return [item.get("metadata", {}).get("name", "") for item in items
+                if item.get("metadata", {}).get("name", "").startswith("vtstorage-db-vtstorage-generic-")]
+
+    for name in matching_pvcs():
+        result = subprocess.run(["kubectl", "--kubeconfig", str(kubeconfig), "delete", "pvc", name,
+                                 "-n", namespace, "--ignore-not-found", "--wait=false"],
+                                capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            raise LifecycleError("Cannot remove cleanroom OpenTelemetry trace PVC")
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        if not matching_pvcs():
+            return
+        time.sleep(5)
+    raise LifecycleError("Cleanroom OpenTelemetry trace PVCs did not disappear")
+
+
 def _active_reverse_dependencies(modules: Mapping[str, Module], selected: set[str], observed: Mapping[str, Any]) -> list[str]:
     active = {module_id for module_id, item in observed.get("modules", {}).items() if item.get("healthy") is True}
     blockers = []
@@ -119,7 +188,13 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
     blockers = _active_reverse_dependencies(modules, requested, observed)
     if blockers:
         raise LifecycleError("Shutdown refused by reverse dependencies: " + "; ".join(blockers))
-    actions = [{"module": module_id, "action": "disable reviewed activation and wait for owned resources to disappear"}
+    actions = [{"module": module_id, "action": (
+        "remove bundle entry, delete the owned Package, and wait for its HelmRelease"
+        if module_id in PACKAGE_RESOURCES else
+        "disable root tracing and remove only cleanroom trace PVCs"
+        if module_id == "opentelemetry" and profile.get("id") == "cleanroom" else
+        "disable reviewed activation and wait for owned resources to disappear"
+    )}
                for module_id in order]
     if not execute:
         return {"success": True, "mode": "dry-run", "actions": actions,
@@ -128,7 +203,7 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
     client = KubectlClient(kubeconfig, execute=True)
     for module_id in order:
         target, patch = _target(module_id, profile)
-        current = client.read(target)
+        current = _read_activation_target(client, target, module_id)
         if current is None:
             raise LifecycleError(f"Cannot disable {module_id}: activation target is absent")
         if module_id in {"keda", "nfs-csi", "velero"}:
@@ -141,6 +216,8 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
         patch["metadata"] = {"resourceVersion": current.get("metadata", {}).get("resourceVersion")}
         client.merge_patch(target, patch)
         probes = _absent_probes(modules[module_id])
+        if module_id in PACKAGE_RESOURCES:
+            _delete_owned_package(client, kubeconfig, module_id)
         deadline = time.monotonic() + WAIT_SECONDS
         remaining = probes
         while time.monotonic() < deadline:
@@ -157,14 +234,20 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
         if remaining:
             names = ", ".join(f"{p['kind']} {p['namespace']}/{p['name']}" for p in remaining)
             raise LifecycleError(f"{module_id} shutdown timed out; resources remain: {names}")
-    volumes = _orphan_pvcs(kubeconfig)
+        if module_id == "opentelemetry":
+            _cleanup_cleanroom_otel_pvcs(kubeconfig, profile)
+    volume_deadline = time.monotonic() + WAIT_SECONDS
+    volumes = _orphan_pvcs(kubeconfig, requested)
+    while volumes and time.monotonic() < volume_deadline:
+        time.sleep(5)
+        volumes = _orphan_pvcs(kubeconfig, requested)
     if volumes:
         raise LifecycleError("Shutdown left possible module volumes: " + ", ".join(volumes))
     return {"success": True, "mode": "execute", "actions": actions,
             "verification": ["owned HelmReleases and workloads absent", "no module PVCs or retained volumes"]}
 
 
-def _orphan_pvcs(kubeconfig: Path) -> list[str]:
+def _orphan_pvcs(kubeconfig: Path, module_ids: set[str]) -> list[str]:
     def get(resource: str) -> list[dict[str, Any]]:
         arguments = ["kubectl", "--kubeconfig", str(kubeconfig), "get", resource]
         if resource == "pvc":
@@ -176,14 +259,22 @@ def _orphan_pvcs(kubeconfig: Path) -> list[str]:
             raise LifecycleError(f"Cannot verify {resource} cleanup")
         return json.loads(result.stdout).get("items", [])
 
-    related_names = ("vtstorage-generic", "keda", "velero", "nfs-driver")
+    related_by_module = {
+        "opentelemetry": ("vtstorage-generic",),
+        "keda": ("keda",),
+        "velero": ("velero",),
+        "nfs-csi": ("nfs-driver",),
+    }
+    related_names = tuple(name for module_id in module_ids for name in related_by_module.get(module_id, ()))
     findings = []
     pvcs = get("pvc")
     for item in pvcs:
         metadata = item.get("metadata", {})
         name = metadata.get("name", "")
         storage_class = item.get("spec", {}).get("storageClassName", "")
-        if any(part in name for part in related_names) or storage_class == "cleanroom-nfs-external":
+        if any(part in name for part in related_names) or (
+            "nfs-csi" in module_ids and storage_class == "cleanroom-nfs-external"
+        ):
             findings.append(f"PVC {metadata.get('namespace')}/{name}")
     claims = {(item.get("metadata", {}).get("namespace"), item.get("metadata", {}).get("name")) for item in pvcs}
     for item in get("pv"):
