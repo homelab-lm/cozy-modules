@@ -1,0 +1,22 @@
+{
+  "cluster": "cleanroom (VMs 9201-9203), Cozystack 1.8.0",
+  "profile": "profiles/acceptance/core.json",
+  "runs": [
+    {"step": "apply --execute", "started": "2026-12-23T07:56:03Z", "commit": "52d6fe9", "success": false, "durationSeconds": 1444.46,
+     "note": "ten modules Ready; opentelemetry waited for the otel-traces Deployment because tracingCollector.enabled stayed false",
+     "evidence": "reenable-1-apply-failed.json"},
+    {"step": "apply --execute", "started": "2026-12-23T08:22:55Z", "commit": "ce5006f", "success": true, "durationSeconds": 35.878,
+     "evidence": "reenable-2-apply.json"},
+    {"step": "disable --execute --allow-platform-dependents: keda, nfs-csi, velero, hubble, gateway, opentelemetry", "started": "2026-12-23T08:23:41Z",
+     "commit": "ce5006f", "success": false,
+     "note": "stopped at 08:29Z while waiting for cozystack.velero, which the platform re-created at 08:23:50Z; KEDA and NFS CSI were removed",
+     "evidence": "velero-system-bundle-finding.json"},
+    {"step": "apply --execute", "started": "2026-12-23T08:32:07Z", "commit": "fd27d73", "success": true, "durationSeconds": 86.989,
+     "evidence": "reenable-3-apply.json"},
+    {"step": "disable --execute: keda, nfs-csi, hubble, gateway, opentelemetry", "started": "2026-12-23T08:33:40Z", "finished": "2026-12-23T08:34:42Z",
+     "wallSeconds": 61, "commit": "fd27d73", "success": true, "evidence": "disable-execute.json"},
+    {"step": "read-only post-disable check", "settled": "2026-12-23T08:37:47Z", "finished": "2026-12-23T08:42:56Z",
+     "result": "disabled-modules-stayed-absent", "helmReleasesReady": "110/110", "evidence": "post-disable-check.json"}
+  ],
+  "labRaftTerm": {"start": 950, "end": 950, "samples": ["reenable-1-raft.log", "attempt-with-velero-raft.log", "raft.log"]}
+}

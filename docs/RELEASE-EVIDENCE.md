@@ -92,11 +92,21 @@ A five-minute follow-up found the three package-owned add-ons and HelmReleases a
 
 Two independent read-only checks followed. The three cleanroom VMs were cold-booted at 06:54Z; five samples between 06:55:51Z and 06:57:58Z showed no `cozystack.keda`, `cozystack.nfs-driver` or `cozystack.velero` Package and no HelmRelease of the disabled modules. That boot was stopped at 06:58Z because the lab Raft term rose from 947 to 950 while the VMs started (`post-disable-cold-boot-check.json`). The VMs were started again between 06:59Z and 07:02Z. The cluster settled at 07:06:05Z with 3/3 nodes Ready, and during the next five minutes there was still no Package, HelmRelease or pod of the disabled modules; the manager panel answered HTTP 302 and the lab Raft term stayed at 950 (`post-disable-settled-check.json`).
 
-That check also found a side effect the shutdown checks do not detect: with Velero disabled, the Cozystack `cozy-backup-controller/backupstrategy-controller` HelmRelease is not Ready (`DependencyNotReady`, it depends on `cozy-velero/velero`), which leaves 108 of 109 HelmReleases Ready. Its pods keep running.
+That check also found a side effect the shutdown checks do not detect: with Velero disabled, the Cozystack `cozy-backup-controller/backupstrategy-controller` HelmRelease is not Ready (`DependencyNotReady`, it depends on `cozy-velero/velero`), which leaves 108 of 109 HelmReleases Ready. Its pods keep running. Later the same day Velero turned out not to stay disabled; see the next section.
 
 The lab Raft term stayed at 945 through the first sample and ended at 947 (`+2`). The two later boots of the cleanroom VMs described above raised it to 950. No module repair was performed after apply. ComputePlane, child-tenant Monitoring, GPU cleanup, and production-profile acceptance remain outside this evidence. Machine-readable results and run logs are in `evidence/core-acceptance-2026-12-23/` and `verification.json`.
 
 The shutdown wait should capture the platform HelmRelease generation before the package patch. [Issue #86](https://github.com/homelab-lm/cozy-modules/issues/86) tracks that follow-up.
+
+## Fast package shutdown and Velero ownership — 2026-12-23
+
+These runs used the same cleanroom cluster after the checks above, with its three VMs left running.
+
+Re-enabling after a shutdown exposed a defect: the shutdown sets `tracingCollector.enabled: false` on the root Monitoring resource and the enable recipe did not set it back, so `apply --execute` waited for the `otel-traces` Deployment and failed after 1444.46 seconds with the other ten modules Ready (`reenable-1-apply-failed.json`). The recipe now sets `tracingCollector.enabled: true`; the next apply reached 11/11 modules in 35.878 seconds (`reenable-2-apply.json`).
+
+Velero is not an optional package. Cozystack 1.8.0 emits `cozystack.velero` in `packages/core/platform/templates/bundles/system.yaml` with the default system packages of the full variants, because `backupstrategy-controller` depends on it; only NFS CSI and KEDA are controlled by `bundles.enabledPackages`. A shutdown started at 08:23:41Z removed the three bundle entries and deleted the three Packages, and helm-controller re-created `cozystack.velero` at 08:23:50Z, three seconds into platform revision 12, while `enabledPackages` held only the two Keycloak packages. The revision 12 manifest contains the `cozystack.velero` Package and only the PackageSources of KEDA and NFS CSI (`velero-system-bundle-finding.json`). The statement above that Velero ended disabled was true only until the next platform upgrade; the same re-creation at 06:12:55Z had been attributed to a failed upgrade. `disable` now refuses Velero and names `bundles.disabledPackages` as the supported path.
+
+With KEDA and NFS CSI enabled again (86.989 seconds, 11/11 modules, manager OIDC HTTP 200), one `disable --execute` of KEDA, NFS CSI, Hubble, Gateway, and OpenTelemetry finished in 61 seconds of wall time: one bundle patch for both packages, both Packages deleted without waiting for the platform, and no Package re-created (`disable-execute.json`). The cluster settled at 08:37:47Z with 3/3 nodes and 110/110 HelmReleases Ready, and for the next five minutes showed no Package, HelmRelease, or pod of the five modules, with Velero and `backupstrategy-controller` Ready (`post-disable-check.json`). The lab Raft term stayed at 950 through all of these runs. Evidence is in `evidence/fast-shutdown-2026-12-23/`.
 
 ## Remaining environment acceptance
 

@@ -1,0 +1,379 @@
+{
+  "final": {
+    "at": "2026-12-23T08:42:56Z",
+    "enabledPackages": [
+      "cozystack.keycloak",
+      "cozystack.keycloak-operator",
+      "cozystack.velero"
+    ],
+    "hrNotReady": [],
+    "hrReady": 110,
+    "hrTotal": 110,
+    "moduleHelmReleases": [],
+    "modulePods": [],
+    "nodes": 3,
+    "nodesReady": 3,
+    "packagesPresent": [],
+    "platform": {
+      "generation": 16,
+      "observedGeneration": 16,
+      "ready": true,
+      "revision": 16
+    },
+    "podsTotal": 306,
+    "tenantRoot": {
+      "gateway": false,
+      "ingress": true,
+      "seaweedfs": true
+    },
+    "tracing": {
+      "centralHost": false,
+      "collectorEnabled": false,
+      "storages": []
+    },
+    "veleroPackagePresent": true
+  },
+  "labTermEnd": 950,
+  "labTermStart": 950,
+  "moduleHelmReleasesSeenDuringCheck": [],
+  "packagesSeenDuringCheck": [],
+  "purpose": "read-only check after disabling keda, nfs-csi, hubble, gateway and opentelemetry in one run",
+  "result": "disabled-modules-stayed-absent",
+  "samples": [
+    {
+      "at": "2026-12-23T08:34:42Z",
+      "hrNotReady": [
+        "cozy-cert-manager/cert-manager",
+        "cozy-cert-manager/cert-manager-issuers",
+        "cozy-cilium/cilium",
+        "cozy-clickhouse-operator/clickhouse-operator",
+        "cozy-keycloak/keycloak-operator",
+        "cozy-kubeovn/kubeovn-plunger",
+        "cozy-kubeovn/kubeovn-webhook",
+        "cozy-kubevirt-cdi/kubevirt-cdi-operator",
+        "cozy-kubevirt/kubevirt-instancetypes",
+        "cozy-mongodb-operator/mongodb-operator",
+        "cozy-opensearch-operator/opensearch-operator",
+        "cozy-snapshot-controller/snapshot-controller"
+      ],
+      "hrReady": 94,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:35:13Z",
+      "hrNotReady": [
+        "cozy-cert-manager/cert-manager-issuers",
+        "cozy-etcd-operator/etcd-operator",
+        "cozy-kubeovn/kubeovn-plunger",
+        "cozy-kubeovn/kubeovn-webhook",
+        "cozy-mariadb-operator/mariadb-operator",
+        "cozy-mongodb-operator/mongodb-operator",
+        "cozy-opensearch-operator/opensearch-operator",
+        "cozy-snapshot-controller/snapshot-controller",
+        "cozy-system/application-definition-crd",
+        "cozy-system/cozystack-api",
+        "cozy-system/harbor-rd",
+        "cozy-system/redis-rd"
+      ],
+      "hrReady": 94,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:35:44Z",
+      "hrNotReady": [
+        "cozy-dashboard/dashboard",
+        "cozy-etcd-operator/etcd-operator",
+        "cozy-etcd-operator/etcd-operator-crds",
+        "cozy-fluxcd/flux-plunger",
+        "cozy-fluxcd/flux-shard-operator",
+        "cozy-kubeovn/kubeovn-plunger",
+        "cozy-linstor/piraeus-operator-crds",
+        "cozy-system/cozystack-api",
+        "cozy-system/cozystack-basics",
+        "cozy-system/harbor-rd",
+        "cozy-system/info-rd",
+        "cozy-system/kafka-rd"
+      ],
+      "hrReady": 87,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:36:14Z",
+      "hrNotReady": [
+        "cozy-system/bucket-rd",
+        "cozy-system/clickhouse-rd",
+        "cozy-system/computeplane-rd",
+        "cozy-system/cozystack-basics",
+        "cozy-system/harbor-rd",
+        "cozy-system/info-rd",
+        "cozy-system/ingress-rd",
+        "cozy-system/mongodb-rd",
+        "cozy-system/nats-rd",
+        "cozy-system/openbao-rd",
+        "cozy-system/opensearch-rd",
+        "cozy-system/postgres-rd"
+      ],
+      "hrReady": 89,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:36:45Z",
+      "hrNotReady": [
+        "cozy-kubevirt-cdi/kubevirt-cdi",
+        "cozy-system/cozystack-basics",
+        "cozy-system/tenant-rd",
+        "cozy-system/vm-disk-rd"
+      ],
+      "hrReady": 106,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:37:16Z",
+      "hrNotReady": [
+        "cozy-kubevirt-cdi/kubevirt-cdi",
+        "cozy-system/vm-disk-rd"
+      ],
+      "hrReady": 108,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:37:47Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:38:17Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:38:48Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:39:19Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:39:50Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:40:21Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:40:52Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:41:22Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:41:53Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:42:24Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    },
+    {
+      "at": "2026-12-23T08:42:55Z",
+      "hrNotReady": [],
+      "hrReady": 110,
+      "hrTotal": 110,
+      "labTerm": 950,
+      "moduleHelmReleases": [],
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 16,
+        "observedGeneration": 16,
+        "ready": true,
+        "revision": 16
+      }
+    }
+  ],
+  "settled": true,
+  "settledAt": "2026-12-23T08:37:47Z",
+  "startedAt": "2026-12-23T08:34:42Z"
+}
