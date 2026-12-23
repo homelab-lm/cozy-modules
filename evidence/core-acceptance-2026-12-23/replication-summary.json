@@ -22,6 +22,8 @@
   ],
   "shutdown": {
     "result": "passed",
+    "singleUninterruptedRunRecorded": false,
+    "note": "Earlier interrupted attempts had already disabled opentelemetry, nfs-csi, keda, hubble and gateway; the final run at 06:34Z only had to remove velero, which a failed platform revision had re-created at 06:12:55Z while VM 9201 was powered off.",
     "requestedModules": ["keda", "nfs-csi", "velero", "hubble", "gateway", "opentelemetry"],
     "keptEnabled": ["ingress", "seaweedfs", "monitoring", "etcd", "keycloak"],
     "packagesAbsentAfterFiveMinuteCheck": ["cozystack.keda", "cozystack.nfs-driver", "cozystack.velero"],
