@@ -56,6 +56,32 @@ class CleanroomVMControlTests(unittest.TestCase):
         self.assertEqual(len(stops), 3)
 
     @patch("cleanroom_vm_control.run")
+    def test_disk_limits_are_added_to_every_unthrottled_disk(self, run):
+        config = ("boot: order=scsi0;ide2\n"
+                  "ide2: local:iso/talos.iso,media=cdrom\n"
+                  "scsi0: cozy-vlab-nvme:vm-9201-disk-1,iothread=1,size=60G,ssd=1\n"
+                  "scsi1: cozy-vlab-nvme:vm-9201-disk-0,iops_rd=1500,iops_wr=1500,iothread=1,size=220G\n")
+        run.side_effect = [type("Result", (), {"returncode": 0, "stdout": config})(), type("Result", (), {"returncode": 0, "stdout": ""})()]
+        control.set_disk_limits("pve-r630", 9201)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[1].args[0][-1],
+                         "qm set 9201 --scsi0 'cozy-vlab-nvme:vm-9201-disk-1,iothread=1,size=60G,ssd=1,"
+                         "iops_rd=1500,iops_wr=1500,mbps_rd=100,mbps_wr=100'")
+
+    @patch("cleanroom_vm_control.subprocess.run")
+    def test_stop_tolerates_talos_timeouts_when_the_vms_are_already_off(self, run):
+        import subprocess
+
+        def answer(args, **_kwargs):
+            if args[0] == "talosctl":
+                raise subprocess.TimeoutExpired(args, 20)
+            return type("Result", (), {"returncode": 0, "stdout": "status: stopped"})()
+
+        run.side_effect = answer
+        control.stop_test_vms(Path("/private/talosconfig"))
+        self.assertEqual(len([item for item in run.call_args_list if item.args[0][0] == "talosctl"]), 3)
+
+    @patch("cleanroom_vm_control.run")
     def test_does_not_force_stop_when_talos_shutdown_succeeds(self, run):
         ok = type("Result", (), {"returncode": 0, "stdout": ""})()
         stopped_status = type("Result", (), {"returncode": 0, "stdout": "status: stopped"})()

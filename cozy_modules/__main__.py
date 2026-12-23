@@ -39,6 +39,8 @@ def parser() -> argparse.ArgumentParser:
         action.add_argument("--kubeconfig", type=Path, required=True)
         if name == "apply":
             action.add_argument("--execute", action="store_true", help="Explicitly permit writes; default is server dry-run")
+            action.add_argument("--max-parallel", type=int, default=4,
+                                help="Modules that may wait for readiness at the same time; 1 applies them one by one")
     shutdown = subcommands.add_parser("disable", help="Disable reviewed modules; dry-run unless --execute is specified")
     shutdown.add_argument("--catalog", type=Path, default=argparse.SUPPRESS)
     shutdown.add_argument("--profile", type=Path, required=True)
@@ -64,7 +66,8 @@ def main() -> int:
                 assert_cluster(load_profile(arguments.profile), arguments.kubeconfig)
                 output = preflight(arguments.catalog, arguments.profile, kubeconfig=arguments.kubeconfig)
             else:
-                output = run_apply(arguments.catalog, arguments.profile, arguments.kubeconfig, execute=arguments.execute)
+                output = run_apply(arguments.catalog, arguments.profile, arguments.kubeconfig, execute=arguments.execute,
+                                   max_parallel=arguments.max_parallel)
         elif arguments.command == "disable":
             from .lifecycle import disable_modules
             output = disable_modules(arguments.catalog, load_profile(arguments.profile), arguments.kubeconfig,

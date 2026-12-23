@@ -1,0 +1,79 @@
+{
+  "window": {
+    "start": "2026-12-23T17:33:41Z",
+    "end": "2026-12-23T17:50:16Z"
+  },
+  "source": "kubectl get events -A, taken when apply returned",
+  "pulls": 85,
+  "distinctImages": 42,
+  "distinctGiB": 2.77,
+  "summedPullSeconds": 792,
+  "slowest": [
+    {
+      "image": "docker.io/alpine/k8s:1.36.2",
+      "seconds": 55.5,
+      "bytes": 314975324,
+      "namespace": "cozy-cilium"
+    },
+    {
+      "image": "docker.io/alpine/k8s:1.33.4",
+      "seconds": 42.5,
+      "bytes": 341868550,
+      "namespace": "cozy-cluster-api"
+    },
+    {
+      "image": "ghcr.io/cozystack/cozystack/alerta:v9.1.0-cozystack.1",
+      "seconds": 39.9,
+      "bytes": 248763922,
+      "namespace": "tenant-root"
+    },
+    {
+      "image": "docker.io/grafana/grafana:11.6.15",
+      "seconds": 35.2,
+      "bytes": 188736209,
+      "namespace": "tenant-root"
+    },
+    {
+      "image": "ghcr.io/cozystack/cozystack/seaweedfs:v1.8.0",
+      "seconds": 32.4,
+      "bytes": 284536940,
+      "namespace": "tenant-root"
+    },
+    {
+      "image": "ghcr.io/cozystack/cozystack/seaweedfs:v1.8.0",
+      "seconds": 31.1,
+      "bytes": 284536940,
+      "namespace": "tenant-root"
+    },
+    {
+      "image": "ghcr.io/cozystack/cozystack/seaweedfs:v1.8.0",
+      "seconds": 25.9,
+      "bytes": 284536940,
+      "namespace": "tenant-root"
+    },
+    {
+      "image": "ghcr.io/cozystack/cozystack/seaweedfs:v1.8.0",
+      "seconds": 25.6,
+      "bytes": 284536940,
+      "namespace": "tenant-root"
+    }
+  ],
+  "eventReasons": {
+    "DependencyNotReady": 360,
+    "Pulled": 168,
+    "Created": 160,
+    "Started": 160,
+    "SuccessfulCreate": 100,
+    "Scheduled": 97,
+    "UpgradeSucceeded": 87,
+    "AddedInterface": 87,
+    "Pulling": 82,
+    "WaitingForApproval": 75,
+    "FailedScheduling": 53,
+    "FailedMount": 45
+  },
+  "fluxControllers": {
+    "helm-controller": "--concurrent=5 --requeue-dependency=30s",
+    "helm-controller-shard0": "--concurrent=5 --requeue-dependency=30s"
+  }
+}

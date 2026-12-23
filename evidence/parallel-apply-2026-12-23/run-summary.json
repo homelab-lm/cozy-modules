@@ -1,0 +1,136 @@
+{
+  "cluster": "cleanroom (VMs 9201-9203), Cozystack 1.8.0",
+  "profile": "profiles/acceptance/core.json",
+  "reenableFiveModules": {
+    "modules": [
+      "keda",
+      "nfs-csi",
+      "hubble",
+      "gateway",
+      "opentelemetry"
+    ],
+    "oneByOne": {
+      "durationSeconds": 198.242,
+      "maxParallel": 1,
+      "success": true,
+      "readyModules": 11,
+      "loginHTTP": 200,
+      "commit": "64d34d0",
+      "date": "2026-12-23T16:24:51Z",
+      "moduleSeconds": {
+        "ingress": 0.3,
+        "monitoring": 0.3,
+        "etcd": 0.2,
+        "seaweedfs": 0.1,
+        "nfs-csi": 13.8,
+        "velero": 0.1,
+        "gateway": 4.7,
+        "hubble": 59.5,
+        "keycloak": 0.5,
+        "opentelemetry": 61.4,
+        "keda": 48.5
+      }
+    },
+    "parallel": {
+      "durationSeconds": 131.557,
+      "maxParallel": 4,
+      "success": true,
+      "readyModules": 11,
+      "loginHTTP": 200,
+      "commit": "64d34d0",
+      "date": "2026-12-23T16:30:20Z",
+      "moduleSeconds": {
+        "ingress": 0.3,
+        "monitoring": 0.3,
+        "etcd": 0.3,
+        "seaweedfs": 0.2,
+        "nfs-csi": 88.0,
+        "velero": 0.1,
+        "gateway": 4.7,
+        "hubble": 62.2,
+        "keycloak": 0.3,
+        "opentelemetry": 67.9,
+        "keda": 119.8
+      }
+    },
+    "parallelWithOnePackageWrite": {
+      "durationSeconds": 153.235,
+      "maxParallel": 4,
+      "success": true,
+      "readyModules": 11,
+      "loginHTTP": 200,
+      "commit": "2dfc8c5",
+      "date": "2026-12-23T16:36:30Z",
+      "moduleSeconds": {
+        "ingress": 0.4,
+        "monitoring": 0.4,
+        "etcd": 0.4,
+        "seaweedfs": 0.2,
+        "nfs-csi": 113.1,
+        "velero": 0.2,
+        "gateway": 4.9,
+        "hubble": 76.6,
+        "keycloak": 0.4,
+        "opentelemetry": 78.2,
+        "keda": 140.4
+      }
+    },
+    "note": "each round disables and re-enables Hubble, so the spread between rounds is dominated by the Cilium restart"
+  },
+  "fromScratch": {
+    "snapshot": "core-replica-20261223-1",
+    "parallel": {
+      "durationSeconds": 992.01,
+      "maxParallel": 4,
+      "success": true,
+      "readyModules": 11,
+      "loginHTTP": 200,
+      "commit": "f663486",
+      "date": "2026-12-23T17:33:43Z",
+      "moduleSeconds": {
+        "ingress": 59.5,
+        "monitoring": 405.2,
+        "etcd": 102.0,
+        "seaweedfs": 443.6,
+        "nfs-csi": 22.8,
+        "velero": 0.2,
+        "gateway": 43.1,
+        "hubble": 74.8,
+        "keycloak": 559.9,
+        "opentelemetry": 71.9,
+        "keda": 5.3
+      }
+    },
+    "oneByOneReference": {
+      "durationSeconds": 1455.608,
+      "evidence": "evidence/core-acceptance-2026-12-23/replication-summary.json",
+      "note": "test VM disks were unlimited in that run and limited to 1500 IOPS / 100 MB/s in the parallel run"
+    },
+    "baseReadyAfterBootSeconds": 431
+  },
+  "labGuard": {
+    "firstAttempt": {
+      "testVmDiskLimits": "none",
+      "labRaftTerm": {
+        "start": 950,
+        "at17:09:58Z": 951,
+        "at17:10:38Z": 955
+      },
+      "thirdTestVmStarted": "2026-12-23T17:08:17Z",
+      "pveR640IoWaitPercent": {
+        "before": 0.8,
+        "peak": 7.4
+      },
+      "pveR630IoWaitPercentPeak": 2.6,
+      "outcome": "stopped by the guard; test VMs powered off"
+    },
+    "secondAttempt": {
+      "testVmDiskLimits": "iops 1500, 100 MB/s on every disk",
+      "vmStart": "staggered, 100 seconds apart",
+      "labRaftTerm": {
+        "start": 955,
+        "end": 956
+      }
+    }
+  }
+}
