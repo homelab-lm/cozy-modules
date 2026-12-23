@@ -90,7 +90,11 @@ The shutdown did not pass in a single run. Three shutdown defects were found and
 
 A five-minute follow-up found the three package-owned add-ons and HelmReleases absent, no selected PVCs/PVs, and the platform HelmRelease Ready at generation 8 / observedGeneration 8.
 
-The lab Raft term stayed at 945 through the first sample and ended at 947 (`+2`). No module repair was performed after apply. ComputePlane, child-tenant Monitoring, GPU cleanup, and production-profile acceptance remain outside this evidence. Machine-readable results and run logs are in `evidence/core-acceptance-2026-12-23/` and `verification.json`.
+Two independent read-only checks followed. The three cleanroom VMs were cold-booted at 06:54Z; five samples between 06:55:51Z and 06:57:58Z showed no `cozystack.keda`, `cozystack.nfs-driver` or `cozystack.velero` Package and no HelmRelease of the disabled modules. That boot was stopped at 06:58Z because the lab Raft term rose from 947 to 950 while the VMs started (`post-disable-cold-boot-check.json`). The VMs were started again between 06:59Z and 07:02Z. The cluster settled at 07:06:05Z with 3/3 nodes Ready, and during the next five minutes there was still no Package, HelmRelease or pod of the disabled modules; the manager panel answered HTTP 302 and the lab Raft term stayed at 950 (`post-disable-settled-check.json`).
+
+That check also found a side effect the shutdown checks do not detect: with Velero disabled, the Cozystack `cozy-backup-controller/backupstrategy-controller` HelmRelease is not Ready (`DependencyNotReady`, it depends on `cozy-velero/velero`), which leaves 108 of 109 HelmReleases Ready. Its pods keep running.
+
+The lab Raft term stayed at 945 through the first sample and ended at 947 (`+2`). The two later boots of the cleanroom VMs described above raised it to 950. No module repair was performed after apply. ComputePlane, child-tenant Monitoring, GPU cleanup, and production-profile acceptance remain outside this evidence. Machine-readable results and run logs are in `evidence/core-acceptance-2026-12-23/` and `verification.json`.
 
 The shutdown wait should capture the platform HelmRelease generation before the package patch. [Issue #86](https://github.com/homelab-lm/cozy-modules/issues/86) tracks that follow-up.
 

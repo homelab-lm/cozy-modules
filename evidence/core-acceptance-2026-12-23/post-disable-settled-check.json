@@ -1,0 +1,272 @@
+{
+  "final": {
+    "at": "2026-12-23T07:11:14Z",
+    "enabledPackages": [
+      "cozystack.keycloak",
+      "cozystack.keycloak-operator"
+    ],
+    "hrNotReady": [
+      "cozy-backup-controller/backupstrategy-controller"
+    ],
+    "hrReady": 108,
+    "hrTotal": 109,
+    "moduleHelmReleases": [],
+    "modulePods": [],
+    "nodes": 3,
+    "nodesReady": 3,
+    "packagesPresent": [],
+    "panelHTTP": "302",
+    "platform": {
+      "generation": 8,
+      "observedGeneration": 8,
+      "ready": true,
+      "revision": 8
+    },
+    "podsTotal": 302,
+    "tenantRoot": {
+      "gateway": false,
+      "ingress": true,
+      "seaweedfs": true
+    },
+    "tracing": {
+      "centralHost": false,
+      "collectorEnabled": false,
+      "storages": []
+    }
+  },
+  "labTermEnd": 950,
+  "labTermStart": 950,
+  "packagesSeenDuringCheck": [],
+  "purpose": "independent read-only post-disable check on the rebooted cleanroom cluster",
+  "result": "disabled-modules-stayed-absent",
+  "samples": [
+    {
+      "at": "2026-12-23T07:04:01Z",
+      "hrReady": 64,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "503",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:04:32Z",
+      "hrReady": 82,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:05:03Z",
+      "hrReady": 103,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:05:34Z",
+      "hrReady": 105,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:06:05Z",
+      "hrReady": 107,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:06:36Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:07:07Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:07:37Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:08:09Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:08:39Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:09:10Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:09:41Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:10:12Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:10:43Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T07:11:14Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 950,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "panelHTTP": "302",
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    }
+  ],
+  "settled": true,
+  "settledAt": "2026-12-23T07:06:05Z",
+  "startedAt": "2026-12-23T07:04:00Z"
+}
