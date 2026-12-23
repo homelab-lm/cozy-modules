@@ -38,6 +38,11 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result["mode"], "dry-run")
         self.assertEqual(result["actions"][0]["module"], "keda")
 
+    @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {}})
+    def test_dry_run_does_not_include_enabled_dependencies_in_shutdown_targets(self, _status):
+        result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["velero"])
+        self.assertEqual([item["module"] for item in result["actions"]], ["velero"])
+
     def test_protected_module_refuses_and_names_data_loss(self):
         with self.assertRaisesRegex(LifecycleError, "tenant key-value data"):
             disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["etcd"], execute=True)
