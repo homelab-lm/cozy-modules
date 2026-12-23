@@ -21,6 +21,7 @@ PROTECTED = {
     "keycloak": "realms, users, and authentication state may be deleted",
 }
 WAIT_SECONDS = 300
+PLATFORM_WAIT_SECONDS = 720
 PACKAGE_RESOURCES = {
     "keda": "cozystack.keda",
     "nfs-csi": "cozystack.nfs-driver",
@@ -131,7 +132,7 @@ def _delete_owned_package(client: KubectlClient, kubeconfig: Path, module_id: st
 
 
 def _wait_platform_release(kubeconfig: Path) -> None:
-    deadline = time.monotonic() + WAIT_SECONDS
+    deadline = time.monotonic() + PLATFORM_WAIT_SECONDS
     while time.monotonic() < deadline:
         result = subprocess.run(
             ["kubectl", "--kubeconfig", str(kubeconfig), "get", "helmrelease", "cozystack-platform",
