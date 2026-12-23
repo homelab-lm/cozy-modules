@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from .apply import ApplyError, apply_profile
+from .apply import DEFAULT_MAX_PARALLEL, ApplyError, apply_profile
 from .catalog import load_profile, read_json
 from .deployment import assert_cluster, install_manager
 from .preflight import preflight
@@ -22,7 +22,8 @@ def _record(path: Path, result: dict) -> None:
     temporary.replace(path)
 
 
-def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool) -> dict:
+def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool,
+              max_parallel: int = DEFAULT_MAX_PARALLEL) -> dict:
     started = time.monotonic()
     result = {"date": datetime.now(timezone.utc).isoformat(), "cozystackVersion": "1.8.0",
               "mode": "execute" if execute else "server-dry-run", "success": False}
@@ -32,7 +33,7 @@ def run_apply(root: Path, profile_path: Path, kubeconfig: Path, *, execute: bool
         result["commit"] = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
         assert_cluster(profile, kubeconfig)
         result["preflight"] = preflight(root, profile_path, kubeconfig=kubeconfig)
-        result["native"] = apply_profile(root, profile, kubeconfig=kubeconfig, execute=execute)
+        result["native"] = apply_profile(root, profile, kubeconfig=kubeconfig, execute=execute, max_parallel=max_parallel)
         native = result["native"]
         manager_dependencies_ready = {"ingress", "keycloak"}.issubset(native.get("readyModules", []))
         if (not execute and native["success"]) or (execute and manager_dependencies_ready):

@@ -380,5 +380,101 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(result["errors"][0]["attempts"][0]["outcome"], "conflict")
 
 
+class ParallelApplyTests(unittest.TestCase):
+    def setUp(self):
+        self.profile = load_profile(ROOT / "profiles/laboratory.json")
+        for module in self.profile["modules"]:
+            self.profile["modules"][module]["desired"] = "disabled"
+        self.resources = dict([
+            resource("apps.cozystack.io/v1alpha1", "Tenant", "root", "tenant-root", ingress=False, monitoring=False, etcd=False),
+            resource("apps.cozystack.io/v1alpha1", "Monitoring", "monitoring", "tenant-root"),
+            resource("cozystack.io/v1alpha1", "Package", "cozystack.cozystack-platform", None,
+                     components={"platform": {"values": {"bundles": {"enabledPackages": []}}}}),
+        ])
+
+    def enable(self, *module_ids):
+        for module_id in module_ids:
+            self.profile["modules"][module_id]["desired"] = "enabled"
+        if "opentelemetry" in module_ids:
+            self.profile["configuration"]["opentelemetry"]["childTenant"] = {
+                "namespace": "tenant-root", "name": "traces", "create": True,
+            }
+
+    def test_independent_modules_wait_for_readiness_at_the_same_time(self):
+        import threading
+        self.enable("etcd", "keda")
+        together = threading.Barrier(2)
+
+        class MeetingClient(Client):
+            def wait_module(self, module, profile):
+                together.wait(timeout=5)
+                return super().wait_module(module, profile)
+
+        result = apply_profile(ROOT, self.profile, execute=True, client=MeetingClient(self.resources), max_parallel=2)
+        self.assertTrue(result["success"], result["errors"])
+        self.assertEqual(result["readyModules"], ["etcd", "keda"])
+        self.assertEqual(result["maxParallel"], 2)
+
+    def test_max_parallel_one_applies_modules_one_by_one(self):
+        import threading
+        self.enable("etcd", "keda")
+        together = threading.Barrier(2)
+
+        class MeetingClient(Client):
+            def wait_module(self, module, profile):
+                together.wait(timeout=0.2)
+                return super().wait_module(module, profile)
+
+        result = apply_profile(ROOT, self.profile, execute=True, client=MeetingClient(self.resources), max_parallel=1)
+        self.assertFalse(result["success"])
+        self.assertEqual([item["kind"] for item in result["errors"]], ["module-readiness", "module-readiness"])
+
+    def test_dependent_module_is_written_after_its_dependency_is_ready(self):
+        self.enable("monitoring", "opentelemetry", "keda")
+        events = []
+
+        class RecordingClient(Client):
+            def merge_patch(self, target, patch):
+                events.append(("write", target["kind"], sorted(patch.get("spec", {}))))
+                return super().merge_patch(target, patch)
+
+            def wait_module(self, module, profile):
+                events.append(("ready", module.id))
+                return super().wait_module(module, profile)
+
+        result = apply_profile(ROOT, self.profile, execute=True, client=RecordingClient(self.resources), max_parallel=4)
+        self.assertTrue(result["success"], result["errors"])
+        tracing_write = next(index for index, event in enumerate(events) if event[0] == "write" and event[1] == "Monitoring")
+        self.assertLess(events.index(("ready", "monitoring")), tracing_write)
+        self.assertEqual(set(result["readyModules"]), {"monitoring", "opentelemetry", "keda"})
+
+    def test_execute_reports_when_each_module_started_and_became_ready(self):
+        self.enable("etcd", "keda")
+        result = apply_profile(ROOT, self.profile, execute=True, client=Client(self.resources))
+        self.assertEqual([item["module"] for item in result["timings"]], ["etcd", "keda"])
+        for item in result["timings"]:
+            self.assertLessEqual(item["startedAtSeconds"], item["operationsDoneAtSeconds"])
+            self.assertLessEqual(item["operationsDoneAtSeconds"], item["readyAtSeconds"])
+
+    def test_dry_run_keeps_its_output_shape(self):
+        self.enable("etcd")
+        result = apply_profile(ROOT, self.profile, client=Client(self.resources))
+        self.assertNotIn("timings", result)
+        self.assertNotIn("maxParallel", result)
+
+    def test_failed_dependency_still_blocks_its_dependent(self):
+        self.enable("monitoring", "opentelemetry")
+
+        class FailingMonitoring(Client):
+            def wait_module(self, module, profile):
+                if module.id == "monitoring":
+                    raise ApplyError("monitoring did not become Ready")
+                return super().wait_module(module, profile)
+
+        result = apply_profile(ROOT, self.profile, execute=True, client=FailingMonitoring(self.resources), max_parallel=4)
+        self.assertEqual(result["failedModules"], ["monitoring", "opentelemetry"])
+        self.assertEqual(result["readyModules"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

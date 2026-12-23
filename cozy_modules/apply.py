@@ -5,7 +5,9 @@ from __future__ import annotations
 import copy
 import json
 import subprocess
+import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
@@ -29,6 +31,7 @@ class ConflictError(ApplyError):
 CONFLICT_RETRY_WINDOW_SECONDS = 60.0
 CONFLICT_RETRY_INITIAL_BACKOFF_SECONDS = 0.25
 CONFLICT_RETRY_MAX_BACKOFF_SECONDS = 5.0
+DEFAULT_MAX_PARALLEL = 4
 
 
 class KubernetesClient(Protocol):
@@ -174,11 +177,14 @@ def apply_profile(
     kubeconfig: Path | None = None,
     execute: bool = False,
     client: KubernetesClient | None = None,
+    max_parallel: int = DEFAULT_MAX_PARALLEL,
 ) -> dict[str, Any]:
     """Apply enabled native coordinator-window operations in dependency order.
 
     A caller must opt into execute. The default sends only server dry-run
     patches while retaining resource-version checks and the exact sequence.
+    With execute, up to max_parallel modules whose dependencies have finished
+    wait for readiness at the same time; writes are still made one at a time.
     """
     modules = load_catalog(root)
     selected = profile.get("modules")
@@ -192,70 +198,108 @@ def apply_profile(
         raise ApplyError(str(error)) from error
     _preflight(root, profile, modules, enabled)
     kubernetes = client or KubectlClient(kubeconfig, execute=execute)
-    applied: list[dict[str, Any]] = []
-    skipped: list[dict[str, Any]] = []
-    errors: list[dict[str, Any]] = []
+    started = time.monotonic()
+    outcomes: dict[str, dict[str, Any]] = {}
     failed_modules: set[str] = set()
-    ready_modules: list[str] = []
-    for module_id in ordered:
+    # Native writes stay serialized; only the readiness waits of independent modules overlap.
+    writes = threading.Lock()
+
+    def elapsed() -> float:
+        return round(time.monotonic() - started, 3)
+
+    def run_module(module_id: str) -> None:
+        outcome: dict[str, Any] = {"applied": [], "skipped": [], "errors": [], "ready": False,
+                                   "timing": {"module": module_id, "startedAtSeconds": elapsed()}}
+        outcomes[module_id] = outcome
         recipe = render_recipe(root, module_id, profile)
-        failed_dependencies = [dependency for dependency in modules[module_id].dependencies if dependency in failed_modules]
-        if failed_dependencies:
-            failed_modules.add(module_id)
-            skipped.append({
-                "module": module_id,
-                "state": "blocked-by-failed-dependency",
-                "dependencies": failed_dependencies,
-            })
-            continue
-        if recipe["state"] in {"manual", "adopted"}:
-            skipped.extend(_skipped(module_id, operation) for operation in recipe["operations"])
-            continue
-        if recipe["state"] != "ready":
-            skipped.append({"module": module_id, "reason": recipe["state"], "blockers": recipe["blockers"]})
-            continue
-        module_applied: list[dict[str, Any]] = []
-        module_failed = False
-        for operation in recipe["operations"]:
-            if operation.get("apply") != "coordinator-window":
-                skipped.append(_skipped(module_id, operation))
-                continue
-            try:
-                created_target = any(
-                    item.get("kind") == "tenant-create-if-requested"
-                    and item.get("state") in {"created", "dry-run"}
-                    and item.get("target") == operation.get("target")
-                    for item in module_applied
-                )
-                result = _apply_operation(kubernetes, modules[module_id], operation, execute, created_target=created_target)
-            except (ApplyError, RuntimeError) as error:
-                errors.append({
-                    "module": module_id,
-                    "kind": operation.get("kind"),
-                    "error": str(error),
-                    "attempts": getattr(error, "evidence", []),
-                })
+        with writes:
+            failed_dependencies = [dependency for dependency in modules[module_id].dependencies if dependency in failed_modules]
+            if failed_dependencies:
                 failed_modules.add(module_id)
-                module_failed = True
-                break
-            result["module"] = module_id
-            applied.append(result)
-            module_applied.append(result)
-        if module_failed:
-            continue
+                outcome["skipped"].append({
+                    "module": module_id,
+                    "state": "blocked-by-failed-dependency",
+                    "dependencies": failed_dependencies,
+                })
+                return
+        if recipe["state"] in {"manual", "adopted"}:
+            outcome["skipped"].extend(_skipped(module_id, operation) for operation in recipe["operations"])
+            return
+        if recipe["state"] != "ready":
+            outcome["skipped"].append({"module": module_id, "reason": recipe["state"], "blockers": recipe["blockers"]})
+            return
+        module_applied: list[dict[str, Any]] = outcome["applied"]
+        with writes:
+            for operation in recipe["operations"]:
+                if operation.get("apply") != "coordinator-window":
+                    outcome["skipped"].append(_skipped(module_id, operation))
+                    continue
+                try:
+                    created_target = any(
+                        item.get("kind") == "tenant-create-if-requested"
+                        and item.get("state") in {"created", "dry-run"}
+                        and item.get("target") == operation.get("target")
+                        for item in module_applied
+                    )
+                    result = _apply_operation(kubernetes, modules[module_id], operation, execute, created_target=created_target)
+                except (ApplyError, RuntimeError) as error:
+                    outcome["errors"].append({
+                        "module": module_id,
+                        "kind": operation.get("kind"),
+                        "error": str(error),
+                        "attempts": getattr(error, "evidence", []),
+                    })
+                    failed_modules.add(module_id)
+                    return
+                result["module"] = module_id
+                module_applied.append(result)
+        outcome["timing"]["operationsDoneAtSeconds"] = elapsed()
         ready_states = {"applied", "created", "in-sync"}
         if execute and any(item["state"] in ready_states for item in module_applied):
             try:
                 readiness = kubernetes.wait_module(modules[module_id], profile)
             except (ApplyError, RuntimeError) as error:
-                errors.append({"module": module_id, "kind": "module-readiness", "error": str(error)})
-                failed_modules.add(module_id)
-                continue
+                outcome["errors"].append({"module": module_id, "kind": "module-readiness", "error": str(error)})
+                with writes:
+                    failed_modules.add(module_id)
+                return
             for item in module_applied:
                 if item["state"] in ready_states:
                     item["readiness"] = readiness
-            ready_modules.append(module_id)
-    return _result(profile, execute, applied, skipped, errors, modules, ready_modules, failed_modules)
+            outcome["ready"] = True
+            outcome["timing"]["readyAtSeconds"] = elapsed()
+
+    if not execute or max_parallel <= 1:
+        for module_id in ordered:
+            run_module(module_id)
+    else:
+        remaining = list(ordered)
+        finished: set[str] = set()
+        with ThreadPoolExecutor(max_workers=max_parallel) as pool:
+            running: dict[Future[None], str] = {}
+            while remaining or running:
+                for module_id in list(remaining):
+                    # A module starts once every enabled dependency has finished, ready or not.
+                    if len(running) < max_parallel and all(
+                            dependency in finished or dependency not in ordered for dependency in modules[module_id].dependencies):
+                        remaining.remove(module_id)
+                        running[pool.submit(run_module, module_id)] = module_id
+                if not running:
+                    raise ApplyError("No enabled module can start: " + ", ".join(remaining))
+                done, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in done:
+                    finished.add(running.pop(future))
+                    future.result()
+
+    applied = [item for module_id in ordered for item in outcomes[module_id]["applied"]]
+    skipped = [item for module_id in ordered for item in outcomes[module_id]["skipped"]]
+    errors = [item for module_id in ordered for item in outcomes[module_id]["errors"]]
+    ready_modules = [module_id for module_id in ordered if outcomes[module_id]["ready"]]
+    result = _result(profile, execute, applied, skipped, errors, modules, ready_modules, failed_modules)
+    if execute:
+        result["maxParallel"] = max_parallel
+        result["timings"] = [outcomes[module_id]["timing"] for module_id in ordered]
+    return result
 
 
 def _apply_operation(
