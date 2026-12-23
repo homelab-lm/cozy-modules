@@ -8,7 +8,7 @@
 
 ## Prepare and apply
 
-1. Rebuild the isolated Talos and Cozystack base from its protected snapshot with `python3 scripts/cleanroom/bootstrap.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR" --execute --reset-existing`. It checks VM identity and rollback snapshots before wiping only test VM disks 9201–9203, then verifies boot order `scsi0;ide2`.
+1. Rebuild the isolated Talos and Cozystack base from its protected snapshot with `python3 scripts/cleanroom/bootstrap.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR" --execute --reset-existing`. It checks VM identity and rollback snapshots before wiping only `STATE`, `EPHEMERAL`, `ETCD`, and `/dev/sdb` in test VMs 9201–9203, then verifies boot order `scsi0;ide2`.
 2. Wait for platform prerequisites with `python3 scripts/cleanroom/prepare-base.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR"`.
 3. Power off with Talos, snapshot, and restart only the test VMs: `python3 scripts/cleanroom/snapshot-base.py --name core-replica-YYYYMMDD --talosconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/talosconfig" --execute`. After two minutes, `qm stop` is used only for a test VM that did not stop.
 4. Prepare Secret inputs with `python3 scripts/cleanroom/prepare-secrets.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR"`. It server-side dry-runs Secret admission and waits for the lineage webhook before writing. It accepts only v2 CA and wildcard certificates with AKI/SKI and verifies the chain and matching private key.

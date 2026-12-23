@@ -14,7 +14,6 @@ import time
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
 EXPECTED = {1: ("02:91:02:00:01:01", 220), 2: ("02:91:02:00:01:02", 320), 3: ("02:91:02:00:01:03", 220)}
 NODES = ("10.0.91.151", "10.0.91.152", "10.0.91.153")
-TALOS_ISO = "local:iso/talos-v1.14.4-drbd-zfs.iso"
 
 
 def run(args: list[str], *, timeout: int = 30, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -55,9 +54,6 @@ def wait_for(check, seconds: int, description: str):
 
 def check_snapshots() -> None:
     for host, vmids in VM_HOSTS.items():
-        iso_inventory = run(["ssh", "-o", "BatchMode=yes", host, "pvesm list local --content iso"]).stdout
-        if TALOS_ISO not in iso_inventory:
-            raise RuntimeError(f"Talos ISO is missing from the local storage on {host}; no VM will be changed")
         for vmid in vmids:
             config = run(["ssh", "-o", "BatchMode=yes", host, f"qm config {vmid}"]).stdout
             expected_name = {9201: "clean-cp01", 9202: "clean-cp02", 9203: "clean-cp03"}[vmid]
@@ -68,18 +64,20 @@ def check_snapshots() -> None:
                 raise RuntimeError(f"VM {vmid} has no core-base rollback snapshot; no VM will be changed")
             status = run(["ssh", "-o", "BatchMode=yes", host, f"qm status {vmid}"]).stdout
             if "status: stopped" not in status:
-                raise RuntimeError(f"VM {vmid} must be stopped before ISO boot; no VM will be changed")
+                raise RuntimeError(f"VM {vmid} must be stopped before cleanroom rebuild; no VM will be changed")
 
 
-def boot_to_talos_iso() -> None:
+def start_stopped_vms() -> None:
     for host, vmids in VM_HOSTS.items():
         for vmid in vmids:
-            status = run(["ssh", "-o", "BatchMode=yes", host, f"qm status {vmid}"]).stdout
-            if "status: stopped" not in status:
-                raise RuntimeError(f"VM {vmid} must be stopped before boot-media configuration")
-            run(["ssh", "-o", "BatchMode=yes", host,
-                 f"qm set {vmid} --ide2 {TALOS_ISO},media=cdrom --boot 'order=ide2;scsi0'"])
             run(["ssh", "-o", "BatchMode=yes", host, f"qm start {vmid}"])
+
+
+def reset_test_nodes(talosconfig: Path) -> None:
+    # Preserve boot assets while clearing Talos/etcd state and the cleanroom data disk.
+    run(["talosctl", "reset", "--talosconfig", str(talosconfig), "--endpoints", ",".join(NODES),
+         "--nodes", ",".join(NODES), "--graceful=false", "--reboot", "--wait=false",
+         "--system-labels-to-wipe", "STATE,EPHEMERAL,ETCD", "--user-disks-to-wipe", "/dev/sdb"], timeout=120)
 
 
 def find_lease(index: int, private: Path, edge_host: str):
@@ -112,14 +110,14 @@ def main() -> None:
                         help="External directory containing private talos/ and pki/ inputs")
     parser.add_argument("--edge-host", default="edge-internet", help="SSH alias used read-only to find VM DHCP leases")
     parser.add_argument("--execute", action="store_true", help="Permit changes to cleanroom VMs 9201-9203")
-    parser.add_argument("--reset-existing", action="store_true", help="Reinstall Talos and wipe only the three test data disks")
+    parser.add_argument("--reset-existing", action="store_true", help="Reset Talos state and wipe only test data disks")
     args = parser.parse_args()
     private = Path(args.secrets_dir).expanduser().resolve()
     talos = private / "talos"
     kubeconfig = talos / "kubeconfig"
     talosconfig = talos / "talosconfig"
     if not args.execute:
-        print("Dry-run: would verify core-base snapshots, boot the three cleanroom VMs from Talos ISO, and reinstall the base.")
+        print("Dry-run: would verify core-base snapshots, reset Talos state, wipe test data disks, and rebuild the Cozystack base.")
         print("Add --execute --reset-existing to permit this operation.")
         return
     if not args.reset_existing:
@@ -128,7 +126,11 @@ def main() -> None:
     if any(not path.is_file() for path in required):
         raise RuntimeError("External Talos inputs are incomplete")
     check_snapshots()
-    boot_to_talos_iso()
+    start_stopped_vms()
+    for host, vmids in VM_HOSTS.items():
+        for vmid in vmids:
+            run(["ssh", "-o", "BatchMode=yes", host, f"qm set {vmid} --boot 'order=scsi0;ide2'"])
+    reset_test_nodes(talosconfig)
 
     fresh_ips = {index: wait_for(lambda i=index: find_lease(i, private, args.edge_host), 600,
                                  f"fresh VM {index} identity and disks") for index in EXPECTED}
