@@ -14,6 +14,11 @@ SPEC.loader.exec_module(bootstrap)
 
 
 class CleanroomBootstrapTests(unittest.TestCase):
+    @patch("cleanroom_bootstrap.wait_for")
+    def test_waits_for_all_existing_talos_apis_before_reset(self, wait_for):
+        bootstrap.wait_existing_talos(Path("/private/talosconfig"))
+        self.assertEqual(wait_for.call_args.args[1:], (600, "Talos API on all three base nodes"))
+
     @patch("cleanroom_bootstrap.run")
     def test_reset_preserves_boot_assets_and_wipes_only_cleanroom_data(self, run):
         bootstrap.reset_test_nodes(Path("/private/talosconfig"))

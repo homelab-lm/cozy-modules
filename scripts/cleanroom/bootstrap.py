@@ -80,6 +80,15 @@ def reset_test_nodes(talosconfig: Path) -> None:
          "--system-labels-to-wipe", "STATE,EPHEMERAL,ETCD", "--user-disks-to-wipe", "/dev/sdb"], timeout=120)
 
 
+def wait_existing_talos(talosconfig: Path) -> None:
+    def all_nodes_ready() -> bool:
+        result = run(["talosctl", "version", "--talosconfig", str(talosconfig),
+                      "--endpoints", ",".join(NODES), "--nodes", ",".join(NODES)], check=False, timeout=30)
+        return result.returncode == 0
+
+    wait_for(all_nodes_ready, 600, "Talos API on all three base nodes")
+
+
 def find_lease(index: int, private: Path, edge_host: str):
     mac, data_size = EXPECTED[index]
     rows = run(["ssh", edge_host, "/ip dhcp-server lease print without-paging"]).stdout
@@ -130,6 +139,7 @@ def main() -> None:
     for host, vmids in VM_HOSTS.items():
         for vmid in vmids:
             run(["ssh", "-o", "BatchMode=yes", host, f"qm set {vmid} --boot 'order=scsi0;ide2'"])
+    wait_existing_talos(talosconfig)
     reset_test_nodes(talosconfig)
 
     fresh_ips = {index: wait_for(lambda i=index: find_lease(i, private, args.edge_host), 600,
