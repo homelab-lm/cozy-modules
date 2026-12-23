@@ -26,7 +26,7 @@ python3 -m cozy_modules disable --profile profiles/acceptance/core.json \
   --module gateway --module opentelemetry
 ```
 
-Inspect the reverse-dependency report, then add `--execute` to permit changes. Execution waits for owned workloads and HelmReleases to disappear and fails if module PVCs remain. A healthy module outside the requested shutdown set blocks removal of a dependency it still uses.
+Inspect the reverse-dependency report, then add `--execute` to permit changes. Execution removes the three allowlisted package resources after removing their bundle entries, waits for owned workloads and HelmReleases to disappear, and verifies no selected-module PVCs or retained volumes remain. The cleanroom OpenTelemetry disable removes only its `vtstorage-generic` trace PVCs after the StatefulSet is gone. A healthy module outside the requested shutdown set blocks removal of a dependency it still uses.
 
 In the core acceptance profile, keep ingress enabled while SeaweedFS remains enabled; SeaweedFS depends on ingress. Disable ingress only after its active dependents have been retired.
 
