@@ -2,28 +2,404 @@
   "schemaVersion": 2,
   "asOf": "2026-12-21",
   "modules": {
-    "bootbox": [{"kind":"runtime","date":"2026-12-21","environment":"isolated Lenovo virtual UEFI network","result":"Virtual PXE functional","summary":"Smee served DHCP, iPXE EFI by TFTP, and an HTTP boot script to a virtual UEFI client.","scope":"Virtual rehearsal only; no physical NIC or Talos enrollment.","sources":["hardware/bootbox/PXE-REHEARSAL.md"],"checkedVersion":"0.15.1","checkedRevision":null,"limitations":"Physical NIC PXE and managed-host enrollment are pending.","staleness":"unknown-until-live-revision-match"}],
-    "computeplane": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"Created workers, ran a disposable workload, removed its namespace, and verified worker convergence.","scope":"Root tenant activation and disposable workload.","sources":["core/RUNTIME-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"This does not prove every tenant or hardware substrate profile.","staleness":"unknown-until-live-revision-match"}],
-    "cozystack-baremetal": [{"kind":"planning","date":"2026-12-21","environment":"cozy-vlab-dell","result":"Hardware pending","summary":"Native management-cluster GPU mode was not exercised because no assignable local GPU host was available.","scope":"Future local bare-metal GPU path.","sources":["docs/FINAL-STATUS.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Requires physical GPU hardware and a separately verified assignment path.","staleness":"historical-only"}],
-    "etcd": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"Three healthy members completed TLS-authenticated put, get, delete, and absent-key checks.","scope":"Root tenant Etcd service.","sources":["core/RUNTIME-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Does not establish tenant application data durability beyond the smoke test.","staleness":"unknown-until-live-revision-match"}],
-    "gateway": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Root and inherited route functional","summary":"Root and authorized inherited HTTPS routes returned expected responses; an unrelated child route was rejected.","scope":"Disposable root and child HTTPRoutes.","sources":["networking/gateway/EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Platform publishing remained on the existing Ingress path.","staleness":"unknown-until-live-revision-match"}],
-    "hami": [{"kind":"runtime","date":"2026-12-21","environment":"standalone Vast K3s RTX 3090 VM","result":"Remote fractional allocation verified","summary":"HAMi 2.11.1 scheduled two pods on one RTX 3090 with 8192 MiB and a 40 percent GPU-time quota each.","scope":"Remote standalone K3s only.","sources":["gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"],"checkedVersion":"2.11.1","checkedRevision":null,"limitations":"Native Cozystack tenant wiring and local GPUs remain unverified.","staleness":"historical-only"}],
-    "hubble": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"Relay/UI, isolated allowed and denied flows, VictoriaMetrics scrape, and Grafana flow graphs were verified.","scope":"Cilium Hubble and scoped ServiceMonitor.","sources":["networking/hubble/EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"High-cardinality metric choices remain capacity-sensitive.","staleness":"unknown-until-live-revision-match"}],
-    "ingress": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"Existing platform HTTPS routes remained reachable during Gateway testing.","scope":"Regression check of existing platform routes.","sources":["networking/gateway/EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"This is not a full tenant Ingress lifecycle test.","staleness":"unknown-until-live-revision-match"}],
-    "keda": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"A RabbitMQ event scaled a worker from zero to one and back to zero.","scope":"Disposable queue-triggered workload.","sources":["serverless/docs/KEDA-TEST.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Only the tested trigger and scaling path were exercised.","staleness":"unknown-until-live-revision-match"}],
-    "keycloak": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"The official cozy realm authenticated the dashboard and authorized tenant, node, repository, and package APIs.","scope":"OIDC authorization-code login and administrator access.","sources":["security/keycloak/RUNTIME-EVIDENCE.md","docs/FINAL-STATUS.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Emergency administrator recovery access remains intentionally separate.","staleness":"unknown-until-live-revision-match"}],
-    "knative": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"A disposable Kourier-backed HTTP service returned the expected response and scaled to zero after its idle window.","scope":"Disposable Knative service.","sources":["serverless/docs/RUNTIME-EVIDENCE.md"],"checkedVersion":"1.24.2","checkedRevision":null,"limitations":"This is not an AWS Lambda compatibility claim.","staleness":"unknown-until-live-revision-match"}],
-    "kserve": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"CPU functional","summary":"A namespaced sklearn runtime returned Iris predictions [1,1].","scope":"CPU-only disposable inference service.","sources":["serverless/docs/RUNTIME-EVIDENCE.md","serverless/docs/ADOPTION.md"],"checkedVersion":"0.21.0","checkedRevision":null,"limitations":"GPU inference requires assignable hardware and a separate test.","staleness":"unknown-until-live-revision-match"}],
-    "monitoring": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Root functional; native child tracing verified","summary":"The native Tenant path generated a child collector and tracing policies; its trace path worked.","scope":"Root Monitoring and disposable child tenant.","sources":["core/monitoring/README.md"],"checkedVersion":null,"checkedRevision":null,"evidenceCommit":"c591d41","limitations":"A full independent child stack was blocked by eligible replicated storage capacity.","staleness":"unknown-until-live-revision-match"}],
-    "nfs-csi": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell lab VLAN","result":"Functional","summary":"A disposable NFSv4 export provisioned an RWX PVC and two non-root pods verified matching data.","scope":"Direct-IP disposable export and clients.","sources":["storage/RUNTIME-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"A persistent production export and access policy remain a design choice.","staleness":"unknown-until-live-revision-match"}],
-    "nvidia-gpu-operator": [{"kind":"runtime","date":"2026-12-21","environment":"standalone Vast K3s RTX 3090 VM","result":"Remote GPU Operator functional","summary":"The CUDA validator passed a 50000-element vector-add kernel on one RTX 3090.","scope":"Remote standalone K3s only.","sources":["gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"],"checkedVersion":"26.7.3","checkedRevision":null,"limitations":"Native Cozystack management-cluster GPUs remain pending.","staleness":"historical-only"}],
-    "opentelemetry": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Root and native child central tracing functional","summary":"A native child collector ingested 100 OTLP traces; its scoped reader returned the service and an unrelated tenant was denied.","scope":"Root central store and disposable native child tenant.","sources":["observability/opentelemetry/EVIDENCE.md","core/monitoring/README.md"],"checkedVersion":null,"checkedRevision":null,"evidenceCommit":"c591d41","limitations":"The full child Monitoring storage profile needs adequate eligible replicated storage.","staleness":"unknown-until-live-revision-match"}],
-    "proxmox": [{"kind":"planning","date":"2026-12-21","environment":"cozy-vlab-dell","result":"Hardware pending","summary":"No local GPU passthrough or scoped CT device test was performed.","scope":"Future Proxmox GPU access path.","sources":["docs/FINAL-STATUS.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Requires a GPU host and an isolated passthrough or device-access test.","staleness":"historical-only"}],
-    "runpod": [{"kind":"runtime","date":"2026-12-21","environment":"RunPod RTX 4090 rental","result":"GPU functional","summary":"An RTX 4090 completed a PyTorch CUDA forward pass through a provider HTTPS endpoint; the rental was terminated.","scope":"Disposable external rental.","sources":["gpu/TEST-RESULTS.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"This does not prove a local GPU or a persistent endpoint.","staleness":"historical-only"}],
-    "seaweedfs": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Functional","summary":"An isolated S3 bucket passed put, list, get, and delete with development-CA TLS verification.","scope":"Disposable root tenant bucket.","sources":["storage/RUNTIME-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Tenant access policies require a separate per-workload review.","staleness":"unknown-until-live-revision-match"}],
-    "ubuntu": [{"kind":"runtime","date":"2026-12-21","environment":"Vast Ubuntu Desktop RTX 3090 VM","result":"Remote Ubuntu GPU VM functional","summary":"Ubuntu 22.04 with systemd exposed an RTX 3090 and supported a Ready standalone Kubernetes node.","scope":"Remote external VM only.","sources":["gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"],"checkedVersion":"Ubuntu 22.04","checkedRevision":null,"limitations":"Local Ubuntu GPU hardware remains pending.","staleness":"historical-only"}],
-    "vast-ai": [{"kind":"runtime","date":"2026-12-21","environment":"Vast RTX 3090 rentals","result":"GPU VM and endpoint functional","summary":"A standalone VM ran K3s, GPU Operator, and HAMi; a separate Docker endpoint returned identical CUDA Linear results through direct OpenAI and local LiteLLM clients.","scope":"Disposable external rentals and loopback gateway.","sources":["gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md","gpu/providers/LIVE-VAST-INFERENCE-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"components":[{"name":"K3s","version":"1.37.4+k3s1"},{"name":"NVIDIA GPU Operator","version":"26.7.3"},{"name":"HAMi","version":"2.11.1"},{"name":"LiteLLM","version":"1.89.0"}],"limitations":"Production TLS and full LLM serving remain separate work.","staleness":"historical-only"}],
-    "velero": [{"kind":"runtime","date":"2026-12-21","environment":"cozy-vlab-dell management cluster","result":"Restore verified","summary":"A CSI backup restored data into a new LINSTOR volume and the payload checksum matched; both backup locations were Available.","scope":"Disposable backup and restore path.","sources":["storage/RUNTIME-EVIDENCE.md"],"checkedVersion":null,"checkedRevision":null,"limitations":"Future native chart upgrades must preserve the CA trust configuration.","staleness":"unknown-until-live-revision-match"}]
+    "bootbox": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "isolated Lenovo virtual UEFI network",
+        "result": "Virtual PXE functional",
+        "summary": "Smee served DHCP, iPXE EFI by TFTP, and an HTTP boot script to a virtual UEFI client.",
+        "scope": "Virtual rehearsal only; no physical NIC or Talos enrollment.",
+        "sources": [
+          "hardware/bootbox/PXE-REHEARSAL.md"
+        ],
+        "checkedVersion": "0.15.1",
+        "checkedRevision": null,
+        "limitations": "Physical NIC PXE and managed-host enrollment are pending.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "computeplane": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "Created workers, ran a disposable workload, removed its namespace, and verified worker convergence.",
+        "scope": "Root tenant activation and disposable workload.",
+        "sources": [
+          "core/RUNTIME-EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "This does not prove every tenant or hardware substrate profile.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "cozystack-baremetal": [
+      {
+        "kind": "planning",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell",
+        "result": "Hardware pending",
+        "summary": "Native management-cluster GPU mode was not exercised because no assignable local GPU host was available.",
+        "scope": "Future local bare-metal GPU path.",
+        "sources": [
+          "docs/FINAL-STATUS.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Requires physical GPU hardware and a separately verified assignment path.",
+        "staleness": "historical-only"
+      }
+    ],
+    "etcd": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "Three healthy members completed TLS-authenticated put, get, delete, and absent-key checks.",
+        "scope": "Root tenant Etcd service.",
+        "sources": [
+          "core/RUNTIME-EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Does not establish tenant application data durability beyond the smoke test.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "gateway": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Root and inherited route functional",
+        "summary": "Root and authorized inherited HTTPS routes returned expected responses; an unrelated child route was rejected.",
+        "scope": "Disposable root and child HTTPRoutes.",
+        "sources": [
+          "networking/gateway/EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Platform publishing remained on the existing Ingress path.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "hami": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "standalone Vast K3s RTX 3090 VM",
+        "result": "Remote fractional allocation verified",
+        "summary": "HAMi 2.11.1 scheduled two pods on one RTX 3090 with 8192 MiB and a 40 percent GPU-time quota each.",
+        "scope": "Remote standalone K3s only.",
+        "sources": [
+          "gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"
+        ],
+        "checkedVersion": "2.11.1",
+        "checkedRevision": null,
+        "limitations": "Native Cozystack tenant wiring and local GPUs remain unverified.",
+        "staleness": "historical-only"
+      }
+    ],
+    "hubble": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "Relay/UI, isolated allowed and denied flows, VictoriaMetrics scrape, and Grafana flow graphs were verified.",
+        "scope": "Cilium Hubble and scoped ServiceMonitor.",
+        "sources": [
+          "networking/hubble/EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "High-cardinality metric choices remain capacity-sensitive.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "ingress": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "Existing platform HTTPS routes remained reachable during Gateway testing.",
+        "scope": "Regression check of existing platform routes.",
+        "sources": [
+          "networking/gateway/EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "This is not a full tenant Ingress lifecycle test.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "keda": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "A RabbitMQ event scaled a worker from zero to one and back to zero.",
+        "scope": "Disposable queue-triggered workload.",
+        "sources": [
+          "serverless/docs/KEDA-TEST.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Only the tested trigger and scaling path were exercised.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "keycloak": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "The official cozy realm authenticated the dashboard and authorized tenant, node, repository, and package APIs.",
+        "scope": "OIDC authorization-code login and administrator access.",
+        "sources": [
+          "security/keycloak/RUNTIME-EVIDENCE.md",
+          "docs/FINAL-STATUS.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Emergency administrator recovery access remains intentionally separate.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "knative": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "A disposable Kourier-backed HTTP service returned the expected response and scaled to zero after its idle window.",
+        "scope": "Disposable Knative service.",
+        "sources": [
+          "serverless/docs/RUNTIME-EVIDENCE.md"
+        ],
+        "checkedVersion": "1.24.2",
+        "checkedRevision": null,
+        "limitations": "This is not an AWS Lambda compatibility claim.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "kserve": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "CPU functional",
+        "summary": "A namespaced sklearn runtime returned Iris predictions [1,1].",
+        "scope": "CPU-only disposable inference service.",
+        "sources": [
+          "serverless/docs/RUNTIME-EVIDENCE.md",
+          "serverless/docs/ADOPTION.md"
+        ],
+        "checkedVersion": "0.21.0",
+        "checkedRevision": null,
+        "limitations": "GPU inference requires assignable hardware and a separate test.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "monitoring": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Root functional; native child tracing verified",
+        "summary": "The native Tenant path generated a child collector and tracing policies; its trace path worked.",
+        "scope": "Root Monitoring and disposable child tenant.",
+        "sources": [
+          "core/monitoring/README.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "evidenceCommit": "c591d41",
+        "limitations": "A full independent child stack was blocked by eligible replicated storage capacity.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "nfs-csi": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell lab VLAN",
+        "result": "Functional",
+        "summary": "A disposable NFSv4 export provisioned an RWX PVC and two non-root pods verified matching data.",
+        "scope": "Direct-IP disposable export and clients.",
+        "sources": [
+          "storage/RUNTIME-EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "A persistent production export and access policy remain a design choice.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "nvidia-gpu-operator": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "standalone Vast K3s RTX 3090 VM",
+        "result": "Remote GPU Operator functional",
+        "summary": "The CUDA validator passed a 50000-element vector-add kernel on one RTX 3090.",
+        "scope": "Remote standalone K3s only.",
+        "sources": [
+          "gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"
+        ],
+        "checkedVersion": "26.7.3",
+        "checkedRevision": null,
+        "limitations": "Native Cozystack management-cluster GPUs remain pending.",
+        "staleness": "historical-only"
+      }
+    ],
+    "opentelemetry": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Root and native child central tracing functional",
+        "summary": "A native child collector ingested 100 OTLP traces; its scoped reader returned the service and an unrelated tenant was denied.",
+        "scope": "Root central store and disposable native child tenant.",
+        "sources": [
+          "observability/opentelemetry/EVIDENCE.md",
+          "core/monitoring/README.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "evidenceCommit": "c591d41",
+        "limitations": "The full child Monitoring storage profile needs adequate eligible replicated storage.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "proxmox": [
+      {
+        "kind": "planning",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell",
+        "result": "Hardware pending",
+        "summary": "No local GPU passthrough or scoped CT device test was performed.",
+        "scope": "Future Proxmox GPU access path.",
+        "sources": [
+          "docs/FINAL-STATUS.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Requires a GPU host and an isolated passthrough or device-access test.",
+        "staleness": "historical-only"
+      }
+    ],
+    "runpod": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "RunPod RTX 4090 rental",
+        "result": "GPU functional",
+        "summary": "An RTX 4090 completed a PyTorch CUDA forward pass through a provider HTTPS endpoint; the rental was terminated.",
+        "scope": "Disposable external rental.",
+        "sources": [
+          "gpu/TEST-RESULTS.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "This does not prove a local GPU or a persistent endpoint.",
+        "staleness": "historical-only"
+      }
+    ],
+    "seaweedfs": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Functional",
+        "summary": "An isolated S3 bucket passed put, list, get, and delete with development-CA TLS verification.",
+        "scope": "Disposable root tenant bucket.",
+        "sources": [
+          "storage/RUNTIME-EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Tenant access policies require a separate per-workload review.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ],
+    "ubuntu": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "Vast Ubuntu Desktop RTX 3090 VM",
+        "result": "Remote Ubuntu GPU VM functional",
+        "summary": "Ubuntu 22.04 with systemd exposed an RTX 3090 and supported a Ready standalone Kubernetes node.",
+        "scope": "Remote external VM only.",
+        "sources": [
+          "gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md"
+        ],
+        "checkedVersion": "Ubuntu 22.04",
+        "checkedRevision": null,
+        "limitations": "Local Ubuntu GPU hardware remains pending.",
+        "staleness": "historical-only"
+      }
+    ],
+    "vast-ai": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "Vast RTX 3090 rentals",
+        "result": "GPU VM and endpoint functional",
+        "summary": "A standalone VM ran K3s, GPU Operator, and HAMi; a separate Docker endpoint returned identical CUDA Linear results through direct OpenAI and local LiteLLM clients.",
+        "scope": "Disposable external rentals and loopback gateway.",
+        "sources": [
+          "gpu/providers/vast-ai/VM-RUNTIME-RESULTS.md",
+          "gpu/providers/LIVE-VAST-INFERENCE-EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "components": [
+          {
+            "name": "K3s",
+            "version": "1.37.4+k3s1"
+          },
+          {
+            "name": "NVIDIA GPU Operator",
+            "version": "26.7.3"
+          },
+          {
+            "name": "HAMi",
+            "version": "2.11.1"
+          },
+          {
+            "name": "LiteLLM",
+            "version": "1.89.0"
+          }
+        ],
+        "limitations": "Production TLS and full LLM serving remain separate work.",
+        "staleness": "historical-only"
+      }
+    ],
+    "velero": [
+      {
+        "kind": "runtime",
+        "date": "2026-12-21",
+        "environment": "cozy-vlab-dell management cluster",
+        "result": "Restore verified",
+        "summary": "A CSI backup restored data into a new LINSTOR volume and the payload checksum matched; both backup locations were Available.",
+        "scope": "Disposable backup and restore path.",
+        "sources": [
+          "storage/RUNTIME-EVIDENCE.md"
+        ],
+        "checkedVersion": null,
+        "checkedRevision": null,
+        "limitations": "Future native chart upgrades must preserve the CA trust configuration.",
+        "staleness": "unknown-until-live-revision-match"
+      }
+    ]
   },
   "installations": [
     {
@@ -876,6 +1252,715 @@
       },
       "durationSeconds": 3608.124,
       "commandDurationSeconds": 3610.629
+    },
+    {
+      "date": "2026-12-22T23:45:18.384317+00:00",
+      "cozystackVersion": "1.8.0",
+      "mode": "execute",
+      "success": false,
+      "profile": "cleanroom",
+      "clusterApiServer": "https://10.0.91.150:6443",
+      "commit": "b622dfcedcf99bcf2549319a9b20fc3340bd8e23",
+      "preflight": {
+        "ready": true,
+        "profile": "cleanroom",
+        "deliveryProfile": "embedded",
+        "selectedModules": [
+          "etcd",
+          "gateway",
+          "hubble",
+          "ingress",
+          "keda",
+          "keycloak",
+          "monitoring",
+          "nfs-csi",
+          "opentelemetry",
+          "seaweedfs",
+          "velero"
+        ],
+        "secretReferences": [
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cleanroom-ca",
+            "key": "ca.crt"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-emergency",
+            "key": "password"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-ghcr",
+            "type": "kubernetes.io/dockerconfigjson",
+            "key": ".dockerconfigjson"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-oauth2-proxy",
+            "key": "cookie-secret"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-oidc-client",
+            "key": "client-secret-key"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-test-user",
+            "key": "password"
+          },
+          {
+            "namespace": "cozy-modules-system",
+            "name": "cozy-modules-tls",
+            "key": "tls.crt"
+          },
+          {
+            "namespace": "cozy-system",
+            "name": "cozy-modules-ghcr",
+            "type": "kubernetes.io/dockerconfigjson",
+            "key": ".dockerconfigjson"
+          },
+          {
+            "namespace": "cozy-velero",
+            "name": "cleanroom-backup-credentials",
+            "key": "cloud"
+          }
+        ],
+        "foundation": {
+          "ready": true,
+          "cozystackVersion": "1.8.0",
+          "checked": [
+            "ciliumClusterwideNetworkPolicyCRD",
+            "ciliumNetworkPolicyCRD",
+            "monitoringStorageClass",
+            "networkingPackage",
+            "packagesRepository",
+            "platformHelmRelease",
+            "platformPackage",
+            "tenant"
+          ],
+          "monitoringStorageClass": "replicated"
+        }
+      },
+      "native": {
+        "profile": "cleanroom",
+        "execute": true,
+        "mode": "execute",
+        "success": true,
+        "applied": [
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "50984",
+            "resultResourceVersion": "51800",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "50984",
+                "outcome": "patched"
+              }
+            ],
+            "module": "ingress",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "ingress"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "ingress"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "51803",
+            "resultResourceVersion": "56240",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "51803",
+                "outcome": "patched"
+              }
+            ],
+            "module": "monitoring",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "monitoring"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "monitoring"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "56309",
+            "resultResourceVersion": "64957",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "56309",
+                "outcome": "patched"
+              }
+            ],
+            "module": "etcd",
+            "readiness": {
+              "state": "enabled",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "enabled",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant",
+                    "namespace": "tenant-root",
+                    "name": "root",
+                    "field": "etcd"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "etcd"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "65015",
+            "resultResourceVersion": "65265",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "65015",
+                "outcome": "patched"
+              }
+            ],
+            "module": "seaweedfs",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "namespace": "tenant-root",
+                    "name": "seaweedfs",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "67083",
+            "resultResourceVersion": "74305",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "67083",
+                "outcome": "patched"
+              }
+            ],
+            "module": "nfs-csi",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-nfs-driver",
+                    "name": "nfs-driver",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "74344",
+            "resultResourceVersion": "74982",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "74344",
+                "outcome": "patched"
+              }
+            ],
+            "module": "velero",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-velero",
+                    "name": "velero",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tenant-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Tenant",
+              "namespace": "tenant-root",
+              "name": "root"
+            },
+            "state": "applied",
+            "resourceVersion": "74365",
+            "resultResourceVersion": "74998",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "74365",
+                "outcome": "patched"
+              }
+            ],
+            "module": "gateway",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "tenant-module",
+                    "name": "gateway",
+                    "namespace": "tenant-root",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "platform-package-merge-patch",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.networking"
+            },
+            "state": "applied",
+            "resourceVersion": "3459",
+            "resultResourceVersion": "75213",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "3459",
+                "outcome": "patched"
+              }
+            ],
+            "module": "hubble",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "name": "cilium",
+                    "namespace": "cozy-cilium",
+                    "condition": "Ready"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "name": "hubble-relay",
+                    "namespace": "cozy-cilium",
+                    "condition": "Available"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "name": "hubble-ui",
+                    "namespace": "cozy-cilium",
+                    "condition": "Available"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "74997",
+            "resultResourceVersion": "77400",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "74997",
+                "outcome": "patched"
+              }
+            ],
+            "module": "keycloak",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-configure"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-operator"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "platform-package-merge-patch",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "77400",
+            "resultResourceVersion": "77410",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "77400",
+                "outcome": "patched"
+              }
+            ],
+            "module": "keycloak",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-configure"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "namespace": "cozy-keycloak",
+                    "name": "keycloak-operator"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "monitoring-merge-patch",
+            "target": {
+              "apiVersion": "apps.cozystack.io/v1alpha1",
+              "kind": "Monitoring",
+              "namespace": "tenant-root",
+              "name": "monitoring"
+            },
+            "state": "applied",
+            "resourceVersion": "85722",
+            "resultResourceVersion": "93146",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "85722",
+                "outcome": "patched"
+              }
+            ],
+            "module": "opentelemetry",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "name": "monitoring",
+                    "namespace": "tenant-root",
+                    "condition": "Ready"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "name": "otel-traces",
+                    "namespace": "tenant-root",
+                    "condition": "Available"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "stateful-set",
+                    "name": "vtstorage-generic",
+                    "namespace": "tenant-root",
+                    "condition": "Ready"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "package-enable",
+            "target": {
+              "apiVersion": "cozystack.io/v1alpha1",
+              "kind": "Package",
+              "name": "cozystack.cozystack-platform"
+            },
+            "state": "applied",
+            "resourceVersion": "77410",
+            "resultResourceVersion": "95962",
+            "attempts": [
+              {
+                "attempt": 1,
+                "resourceVersion": "77410",
+                "outcome": "patched"
+              }
+            ],
+            "module": "keda",
+            "readiness": {
+              "state": "present",
+              "healthy": true,
+              "evidence": [
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "package",
+                    "name": "cozystack.keda",
+                    "condition": "Ready"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "helm-release",
+                    "namespace": "cozy-keda",
+                    "name": "keda",
+                    "condition": "Ready"
+                  }
+                },
+                {
+                  "state": "ready",
+                  "healthy": true,
+                  "probe": {
+                    "kind": "deployment",
+                    "namespace": "cozy-keda",
+                    "name": "keda-operator",
+                    "condition": "Available"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "skipped": [
+          {
+            "module": "nfs-csi",
+            "kind": "manifest-template",
+            "state": "manual",
+            "reason": "Review the NFS export ACL before creating this StorageClass."
+          },
+          {
+            "module": "velero",
+            "kind": "manifest-template",
+            "state": "manual",
+            "reason": "The credential secret is referenced, never rendered or stored here."
+          },
+          {
+            "module": "gateway",
+            "kind": "external-runbook",
+            "state": "manual",
+            "reason": "Gateway API CRDs and the existing platform attachment list are adopted. Review an explicit GatewayClass and attachment-list diff separately; this recipe never disables Gateway or replaces attachedNamespaces."
+          },
+          {
+            "module": "keycloak",
+            "kind": "external-runbook",
+            "state": "manual",
+            "reason": "Talos structured OIDC authentication and trusted root configuration must be verified on every control plane before platform OIDC is enabled."
+          }
+        ],
+        "disabledExternalRunbooks": [
+          "proxmox",
+          "runpod",
+          "ubuntu",
+          "vast-ai"
+        ],
+        "errors": [],
+        "readyModules": [
+          "ingress",
+          "monitoring",
+          "etcd",
+          "seaweedfs",
+          "nfs-csi",
+          "velero",
+          "gateway",
+          "hubble",
+          "keycloak",
+          "opentelemetry",
+          "keda"
+        ],
+        "failedModules": []
+      },
+      "manager": {
+        "state": "ready",
+        "package": "homelab.cozy-modules",
+        "reference": "oci://ghcr.io/homelab-lm/cozy-modules@sha256:b0d1be000fa86ddad76e43bba310b09e5698837fb5c51fe73154806334da17fb",
+        "image": "ghcr.io/homelab-lm/cozy-modules-manager@sha256:775d891b20e38b7fd851a267b1e10be7e2fad9862d992041d86279d19c4c0fa2",
+        "namespace": "cozy-modules-system",
+        "helmRelease": "manager",
+        "identityResourcesReady": {
+          "keycloakclients.v1.edp.epam.com/cozy-modules-manager": "Ready",
+          "keycloakrealmusers.v1.edp.epam.com/cozy-modules-bootstrap-user": "PasswordSynced"
+        },
+        "chartVersion": "0.3.0+aa973a4d7827",
+        "readyReplicas": 1
+      },
+      "error": "OIDC login endpoint did not become ready before the timeout",
+      "durationSeconds": 1657.067,
+      "commandDurationSeconds": 1657.492
     }
   ],
   "recoveries": [

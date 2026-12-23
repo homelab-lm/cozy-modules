@@ -17,6 +17,12 @@ On 2026-12-22, the first measured command ran for **2063.011 seconds**. Ingress,
 
 There were zero manual writes during the measured command. The fresh-platform bootstrap, storage setup, TLS and Secret preparation, and a user-approved GitHub sudo confirmation were completed before it. The owner subsequently authorized replacing the failed three VMs with larger data disks for a fresh acceptance run. The old laboratory stayed running.
 
+## Core profile retry — incomplete
+
+The root-only core profile passed preflight at `b622dfcedcf99bcf2549319a9b20fc3340bd8e23`. One measured execute ran for `1657.492 s`; all 11 selected native modules and the manager deployment reached Ready, and Keycloak identity resources reported Ready/PasswordSynced. Login verification timed out. Read-only diagnosis found that Python/OpenSSL strict certificate validation rejected the base CA because it lacked an Authority Key Identifier. The existing v2 CA and wildcard leaf validate correctly and the cleanroom setup scripts now reference them locally.
+
+The run evidence is in `verification.json`. After failure, the VMs were rolled back to `core-base`; `9201` remained unreachable while `9202` and `9203` responded. All three test VMs were stopped. Raft term moved from `942` at `2026-12-22T23:44:56Z` to `945` at `2026-12-23T00:37:09Z`; the protected lab was not modified. No second apply run started within the two-hour limit. PR #82 remains a draft.
+
 ## Attempt 2 — failed
 
 The owner authorized recreating the same three cleanroom VMs. Fresh PKI and a distinct management-cluster identity were used. The second base reached 98/98 Ready HelmReleases, zero PVCs, all six root module flags false, no manager Package, and three ZFS pools with 730.6 GiB free raw space. The filled profile SHA-256 was `0d97546f328d6c67b1a58aaa12d2198d99b65a1ad430db3a290392850070fc9b`.
