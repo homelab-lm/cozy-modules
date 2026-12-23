@@ -82,6 +82,14 @@ to the existing replicated storage constraint. The UI's audit dialog
 accurately reports no file-backed records; the cluster log query proves
 collection. Use the native logging service for retention and audit searches.
 
+## Cleanroom core replication — 2026-12-23
+
+PR #82 was merged as `777adf90cba4432aefc80270d9aa7fd2b1e811fe`. From the repository-only bootstrap and a protected base snapshot, two core-profile `apply --execute` runs each reached all 11 selected module readiness probes and manager OIDC HTTP 200. The successful second apply took 1455.608 seconds (command duration 1458.284 seconds). Its shutdown pass disabled KEDA, NFS CSI, Velero, Hubble, Gateway, and OpenTelemetry while leaving SeaweedFS and ingress enabled. A five-minute follow-up found the three package-owned add-ons and HelmReleases absent, no selected PVCs/PVs, and the platform HelmRelease Ready at generation 8 / observedGeneration 8.
+
+The lab Raft term stayed at 945 through the first sample and ended at 947 (`+2`). No module repair was performed after apply. ComputePlane, child-tenant Monitoring, GPU cleanup, and production-profile acceptance remain outside this evidence. Machine-readable results and run logs are in `evidence/core-acceptance-2026-12-23/` and `verification.json`.
+
+The shutdown wait should capture the platform HelmRelease generation before the package patch. [Issue #86](https://github.com/homelab-lm/cozy-modules/issues/86) tracks that follow-up.
+
 ## Remaining environment acceptance
 
 - Native tenant flags and Hubble configuration can be planned against the

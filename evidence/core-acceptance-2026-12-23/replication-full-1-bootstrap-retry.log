@@ -1,0 +1,6 @@
+Talos API at 10.0.91.151 stayed unreachable; restarting only test VM 9201.
+Test VM 9201 restarted; waiting for its Talos API.
+VM 1: fresh disk identity verified
+VM 2: fresh disk identity verified
+VM 3: fresh disk identity verified
+Fresh Talos and Cozystack base installed; next run prepare-base.py and prepare-secrets.py.

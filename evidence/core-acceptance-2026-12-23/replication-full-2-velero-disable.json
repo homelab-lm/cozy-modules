@@ -1,0 +1,14 @@
+{
+  "actions": [
+    {
+      "action": "remove bundle entry, delete the owned Package, and wait for its HelmRelease",
+      "module": "velero"
+    }
+  ],
+  "mode": "execute",
+  "success": true,
+  "verification": [
+    "owned HelmReleases and workloads absent",
+    "no module PVCs or retained volumes"
+  ]
+}

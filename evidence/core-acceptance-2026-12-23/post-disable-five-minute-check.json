@@ -1,0 +1,24 @@
+{
+  "check": "five-minute delayed post-disable read-only check",
+  "result": "passed",
+  "moduleDisableExecute": "replication-full-2-disable-execute-final.json",
+  "packages": {
+    "cozystack.keda": "absent",
+    "cozystack.nfs-driver": "absent",
+    "cozystack.velero": "absent"
+  },
+  "helmReleases": {
+    "cozy-keda/keda": "absent",
+    "cozy-nfs-driver/nfs-driver": "absent",
+    "cozy-velero/velero": "absent"
+  },
+  "selectedPVCs": [],
+  "selectedPVs": [],
+  "platformHelmRelease": {
+    "generation": 8,
+    "observedGeneration": 8,
+    "ready": true
+  },
+  "keptEnabled": ["ingress", "seaweedfs", "monitoring", "etcd", "keycloak"],
+  "labRaftTerm": 947
+}

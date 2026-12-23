@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 199, in <module>
+    raise RuntimeError(f"VM {vmid} boot order verification failed")
+
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 142, in main
+    return
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 89, in wait_existing_talos
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 52, in wait_for
+    time.sleep(8)
+    ~~~~~~~~~~^^^
+RuntimeError: Timed out waiting for Talos API on all three base nodes

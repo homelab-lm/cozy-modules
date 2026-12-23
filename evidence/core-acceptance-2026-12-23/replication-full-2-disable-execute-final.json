@@ -1,0 +1,34 @@
+{
+  "actions": [
+    {
+      "action": "remove bundle entry, wait for cozystack-platform, delete the owned Package, and wait for its HelmRelease",
+      "module": "velero"
+    },
+    {
+      "action": "disable root tracing and remove only cleanroom trace PVCs",
+      "module": "opentelemetry"
+    },
+    {
+      "action": "remove bundle entry, wait for cozystack-platform, delete the owned Package, and wait for its HelmRelease",
+      "module": "nfs-csi"
+    },
+    {
+      "action": "remove bundle entry, wait for cozystack-platform, delete the owned Package, and wait for its HelmRelease",
+      "module": "keda"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "hubble"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "gateway"
+    }
+  ],
+  "mode": "execute",
+  "success": true,
+  "verification": [
+    "owned HelmReleases and workloads absent",
+    "no module PVCs or retained volumes"
+  ]
+}

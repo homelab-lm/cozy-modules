@@ -1,0 +1,40 @@
+Base 15/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 16/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 20/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 23/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 23/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 24/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 25/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 26/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 28/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 31/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 34/93 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 37/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 37/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 40/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 44/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 49/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 53/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 54/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 56/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 58/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 88/94 HelmReleases Ready, storage pools 0/3, tenant TLS False
+Base 92/96 HelmReleases Ready, storage pools 0/3, tenant TLS True
+Base 93/98 HelmReleases Ready, storage pools 0/3, tenant TLS True
+Physical storage inventory confirmed: ╭───────────────────────────╮
+│ Size │ Rotational │ Nodes │
+╞═══════════════════════════╡
+╰───────────────────────────╯
+
+Physical storage inventory confirmed: ╭──────────────────────────────────────────────────╮
+│ Size         │ Rotational │ Nodes                │
+╞══════════════════════════════════════════════════╡
+│ 236223201280 │ False      │ clean-cp03[/dev/sdb] │
+│              │            │ clean-cp01[/dev/sdb] │
+╰──────────────────────────────────────────────────╯
+
+Cleanroom storage pool created: clean-cp01
+Cleanroom storage pool created: clean-cp03
+Base 97/98 HelmReleases Ready, storage pools 2/3, tenant TLS True
+Cleanroom storage pool created: clean-cp02
+Foundation ready
