@@ -259,6 +259,18 @@ class LifecycleTests(unittest.TestCase):
         self.assertIsNone(wait.call_args.args[1])
         self.assertTrue(result["success"])
 
+    def test_opentelemetry_enable_recipe_restores_every_field_its_shutdown_changes(self):
+        recipes = json.loads((ROOT / "recipes/v1alpha1.json").read_text())["recipes"]
+        recipe = next(item for item in recipes if item["id"] == "opentelemetry")
+        enable = next(operation for operation in recipe["operations"]
+                      if operation["kind"] == "monitoring-merge-patch")["mergePatchTemplate"]["spec"]
+        shutdown = lifecycle._target("opentelemetry", self.profile)[1]["spec"]
+        self.assertLessEqual(set(shutdown), set(enable))
+        self.assertLessEqual(set(shutdown["tracingCollector"]), set(enable["tracingCollector"]))
+        self.assertIs(enable["tracingCollector"]["enabled"], True)
+        self.assertIs(enable["tracingCentralHost"], True)
+        self.assertTrue(enable["tracingStorages"])
+
 
 if __name__ == "__main__":
     unittest.main()
