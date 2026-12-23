@@ -1,0 +1,54 @@
+{
+  "cluster": "cleanroom (VMs 9201-9203), Cozystack 1.8.0",
+  "commit": "fc508fc",
+  "fromScratchLightProfile": {
+    "profile": "profiles/acceptance/core.json with monitoring, seaweedfs, velero, hubble, and opentelemetry disabled",
+    "snapshot": "core-replica-20261223-1",
+    "date": "2026-12-23T19:42:56Z",
+    "commandReturnedAfterSeconds": 5,
+    "commandState": "started",
+    "startsFirst": [
+      "ingress",
+      "keycloak",
+      "etcd",
+      "nfs-csi",
+      "gateway",
+      "keda"
+    ],
+    "detachedApplySeconds": 629.672,
+    "success": true,
+    "readyModules": [
+      "ingress",
+      "etcd",
+      "nfs-csi",
+      "gateway",
+      "keycloak",
+      "keda"
+    ],
+    "loginHTTP": 200,
+    "errors": 0,
+    "readyAtSeconds": {
+      "ingress": 67.06,
+      "etcd": 173.601,
+      "nfs-csi": 73.995,
+      "gateway": 72.211,
+      "keycloak": 571.458,
+      "keda": 91.8
+    },
+    "labRaftTerm": {
+      "start": 995,
+      "afterBootAndBasePreparation": 1020,
+      "end": 1021
+    }
+  },
+  "installedCluster": {
+    "date": "2026-12-23T19:02:06Z",
+    "commandReturnedAfterSeconds": 5,
+    "detachedApplySeconds": 8.955,
+    "success": true,
+    "readyModules": 11,
+    "loginHTTP": 200,
+    "throwawayEnvironmentRemoved": true
+  },
+  "commitNote": "the runs used fc508fc, later rebased onto the start-order evidence commit as the tip of this branch; cozy_modules/ and scripts/apply are identical"
+}

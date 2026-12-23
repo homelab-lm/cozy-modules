@@ -130,6 +130,14 @@ Both runs disturbed the lab that shares the NVMe pools, with the test VM disks l
 
 Not covered: a child tenant with native Monitoring. The fixture reserves 32 CPU and 48 GiB of memory; with the core profile installed the cleanroom nodes had 17 CPU and 25 GiB unrequested.
 
+## Apply without waiting — 2026-12-23
+
+`apply --execute --no-wait` checks the request, leaves the ordinary apply running in a detached process on the operator's machine, and returns.
+
+From the base snapshot, with a light profile (Ingress, Etcd, NFS CSI, Gateway, Keycloak, and KEDA; Monitoring, SeaweedFS, Velero, Hubble, and OpenTelemetry disabled), the command returned in 5 seconds. The detached apply reached 6/6 modules and manager OIDC HTTP 200 in 629.672 seconds. Keycloak alone was Ready at 571 seconds; every other module was Ready within 174 seconds. On a cluster with all 11 modules already installed, the command returned in 5 seconds and the detached apply finished in 9 seconds with everything in sync.
+
+The lab Raft term rose from 995 to 1020 while the test VMs booted and reconciled their base, and by one more during the light install. Evidence is in `evidence/no-wait-2026-12-23/`.
+
 ## Remaining environment acceptance
 
 - Native tenant flags and Hubble configuration can be planned against the
