@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .apply import ApplyError, KubectlClient
-from .catalog import Module, dependency_order, kubectl_status, load_catalog
+from .catalog import Module, _read_probe, dependency_order, kubectl_status, load_catalog
 from .reconcile import read_target
 
 
@@ -144,7 +144,13 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
         deadline = time.monotonic() + WAIT_SECONDS
         remaining = probes
         while time.monotonic() < deadline:
-            remaining = [probe for probe in probes if client.read(_resource_target(probe)) is not None]
+            observations = [_read_probe(probe, kubeconfig) for probe in probes]
+            errors = [probe for probe, observation in zip(probes, observations) if observation.get("state") == "error"]
+            if errors:
+                names = ", ".join(f"{p['kind']} {p['namespace']}/{p['name']}" for p in errors)
+                raise LifecycleError(f"Cannot verify {module_id} resource cleanup: {names}")
+            remaining = [probe for probe, observation in zip(probes, observations)
+                         if observation.get("state") != "not-found"]
             if not remaining:
                 break
             time.sleep(5)

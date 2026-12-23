@@ -69,11 +69,12 @@ class LifecycleTests(unittest.TestCase):
     @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {}})
     @patch("cozy_modules.lifecycle.KubectlClient", FakeClient)
     def test_execute_removes_only_selected_package_and_verifies_cleanup(self, _status, _pvcs):
-        result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda"], execute=True)
+        with patch("cozy_modules.lifecycle._read_probe", return_value={"state": "not-found"}):
+            result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda"], execute=True)
         self.assertTrue(result["success"])
         self.assertEqual(result["mode"], "execute")
-        patch = FakeClient.last.patches[0][1]
-        packages = patch["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"]
+        patch_body = FakeClient.last.patches[0][1]
+        packages = patch_body["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"]
         self.assertEqual(packages, ["cozystack.velero"])
         self.assertEqual(result["verification"], ["owned HelmReleases and workloads absent", "no module PVCs or retained volumes"])
 
