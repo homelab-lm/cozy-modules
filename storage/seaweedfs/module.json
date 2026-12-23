@@ -7,7 +7,7 @@
     "field": "seaweedfs",
     "package": "cozystack.seaweedfs-application"
   },
-  "dependencies": ["ingress", "monitoring"],
+  "dependencies": ["ingress"],
   "description": "S3-compatible object storage and COSI bucket classes for a tenant.",
   "source": {
     "owner": "official",

@@ -1,0 +1,8 @@
+[2026-12-23T19:18:38Z] nodos: computeplane-cluster-md0-hvghj-w2hkr=Ready v1.35.6;
+namespace/cozy-modules-smoke created
+pod/smoke created
+pod/smoke condition met
+[2026-12-23T19:19:30Z] pod listo rc=0 en 52 s: Running ip=10.243.0.251 nodo=computeplane-cluster-md0-hvghj-w2hkr
+[2026-12-23T19:19:31Z] pods del sistema: ContainerCreating=7 Running=5 
+namespace "cozy-modules-smoke" deleted
+[2026-12-23T19:20:39Z] FIN rc=0

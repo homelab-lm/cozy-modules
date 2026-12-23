@@ -1,0 +1,87 @@
+{
+  "cluster": "cleanroom (VMs 9201-9203), Cozystack 1.8.0",
+  "profile": "profiles/acceptance/core.json",
+  "snapshot": "core-replica-20261223-1",
+  "commit": "9ec957c",
+  "date": "2026-12-23T18:44:58Z",
+  "durationSeconds": 839.657,
+  "maxParallel": 4,
+  "success": true,
+  "readyModules": 11,
+  "loginHTTP": 200,
+  "errors": 0,
+  "readyAtSeconds": {
+    "ingress": 53.346,
+    "monitoring": 626.325,
+    "etcd": 236.586,
+    "seaweedfs": 557.111,
+    "nfs-csi": 236.997,
+    "velero": 626.893,
+    "gateway": 630.899,
+    "hubble": 780.765,
+    "keycloak": 666.088,
+    "opentelemetry": 709.113,
+    "keda": 557.751
+  },
+  "startedAtSeconds": {
+    "ingress": 0.001,
+    "monitoring": 0.003,
+    "etcd": 0.003,
+    "seaweedfs": 53.346,
+    "nfs-csi": 236.586,
+    "velero": 626.325,
+    "gateway": 236.998,
+    "hubble": 709.113,
+    "keycloak": 0.003,
+    "opentelemetry": 626.325,
+    "keda": 557.111
+  },
+  "reference": {
+    "v0.3.4ParallelSeconds": 992.01,
+    "oneByOneSeconds": 1455.608,
+    "moduleWaitSecondsInV034": {
+      "monitoring": 405,
+      "keycloak": 560,
+      "etcd": 102,
+      "seaweedfs": 444
+    }
+  },
+  "testVmDiskLimits": "iops 1500, 100 MB/s on every disk",
+  "vmStart": "staggered, 100 seconds apart",
+  "labRaftTerm": {
+    "start": 961,
+    "afterBasePreparation": 962,
+    "end": 973,
+    "note": "eleven elections between 18:45:49Z and 18:52:08Z, during the apply; the lab kept 11/11 nodes and 159/159 HelmReleases Ready"
+  },
+  "labGuard": "stops on a lost lab node or HelmRelease, not on elections (owner decision, 2026-12-23)",
+  "computeplane": {
+    "date": "2026-12-23T19:02:53Z",
+    "commit": "9ec957c",
+    "applySeconds": 862.905,
+    "success": true,
+    "readyModules": 12,
+    "loginHTTP": 200,
+    "readyAtSeconds": 855.221,
+    "probe": "tenant flag, tenant module Ready, ComputePlane WorkloadsReady, control-plane Deployment Available, computeplane-cluster-cilium HelmRelease Ready",
+    "nestedCluster": {
+      "workerNodes": 1,
+      "kubeletVersion": "v1.35.6",
+      "apiReachedThrough": "tenant ingress host",
+      "smokePod": {
+        "image": "registry.k8s.io/pause:3.10",
+        "readySeconds": 52,
+        "namespaceDeleted": true
+      }
+    },
+    "labRaftTerm": {
+      "start": 973,
+      "end": 993,
+      "note": "twenty elections in 12 minutes while ComputePlane installed; the lab kept 11/11 nodes and 159/159 HelmReleases Ready"
+    },
+    "notCovered": [
+      "the remaining nested add-ons (cert-manager, coredns, csi, ingress-nginx, metrics-server) were still installing when the probe passed",
+      "no disable recipe exists; teardown is computeplane: false on the Tenant"
+    ]
+  }
+}

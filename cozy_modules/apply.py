@@ -34,6 +34,8 @@ CONFLICT_RETRY_MAX_BACKOFF_SECONDS = 5.0
 DEFAULT_MAX_PARALLEL = 4
 # Hubble changes Cilium on every node; other installs stall while the agents restart, so it runs alone.
 EXCLUSIVE_MODULES = {"hubble"}
+# The manager is installed as soon as these are ready, so they take a free slot before any other module.
+MANAGER_DEPENDENCIES = {"ingress", "keycloak"}
 
 
 class KubernetesClient(Protocol):
@@ -172,6 +174,20 @@ class KubectlClient:
         raise ApplyError(f"OpenTelemetry child monitoring did not become Ready: {last}")
 
 
+def start_order(modules: Mapping[str, Module], ordered: list[str]) -> list[str]:
+    """Rank modules for a free slot: what the manager needs, then what the most modules wait for."""
+    waiting: dict[str, set[str]] = {module_id: set() for module_id in ordered}
+    for module_id in ordered:
+        pending = list(modules[module_id].dependencies)
+        while pending:
+            dependency = pending.pop()
+            if dependency in waiting and module_id not in waiting[dependency]:
+                waiting[dependency].add(module_id)
+                pending.extend(modules[dependency].dependencies)
+    return sorted(ordered, key=lambda module_id: (
+        module_id not in MANAGER_DEPENDENCIES, -len(waiting[module_id]), ordered.index(module_id)))
+
+
 def apply_profile(
     root: Path,
     profile: Mapping[str, Any],
@@ -308,7 +324,8 @@ def apply_profile(
         for module_id in ordered:
             run_module(module_id)
     else:
-        remaining = list(ordered)
+        # Long installs that others wait for must not be left for last when slots are scarce.
+        remaining = start_order(modules, ordered)
         finished: set[str] = set()
         with ThreadPoolExecutor(max_workers=max_parallel) as pool:
             running: dict[Future[None], str] = {}
