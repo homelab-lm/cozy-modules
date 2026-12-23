@@ -14,6 +14,7 @@ from cozy_modules.lifecycle import (
 ROOT = Path(__file__).parents[1]
 DEPENDENT_RELEASES = lifecycle._dependent_releases
 BACKUP_DEPENDENT = "velero is required by HelmRelease cozy-backup-controller/backupstrategy-controller"
+KEDA_DEPENDENT = "keda is required by HelmRelease tenant-root/autoscaled-app"
 
 
 def completed(stdout="", returncode=0):
@@ -30,12 +31,13 @@ def platform_release(generation, observed=None, ready="True"):
 
 class FakeClient:
     last = None
+    enabled = ["cozystack.keda", "cozystack.nfs-driver"]
 
     def __init__(self, *_args, **_kwargs):
         FakeClient.last = self
         self.patches = []
         self.package = {"metadata": {"resourceVersion": "7"}, "spec": {"components": {"platform": {"values": {
-            "bundles": {"enabledPackages": ["cozystack.keda", "cozystack.velero"]}}}}}}
+            "bundles": {"enabledPackages": list(FakeClient.enabled)}}}}}}
 
     def read(self, target):
         if target["kind"] == "Package" and target["name"] == "cozystack.cozystack-platform":
@@ -69,12 +71,16 @@ class LifecycleTests(unittest.TestCase):
 
     @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {}})
     def test_dry_run_does_not_include_enabled_dependencies_in_shutdown_targets(self, _status):
-        result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["velero"])
-        self.assertEqual([item["module"] for item in result["actions"]], ["velero"])
+        result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["hubble"])
+        self.assertEqual([item["module"] for item in result["actions"]], ["hubble"])
 
     def test_protected_module_refuses_and_names_data_loss(self):
         with self.assertRaisesRegex(LifecycleError, "tenant key-value data"):
             disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["etcd"], execute=True)
+
+    def test_velero_is_refused_because_the_platform_owns_it(self):
+        with self.assertRaisesRegex(LifecycleError, "Shutdown refused: velero: Cozystack emits cozystack.velero with its system bundle"):
+            disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda", "velero"], execute=True)
 
     @patch("cozy_modules.lifecycle.subprocess.run")
     def test_removes_only_the_allowlisted_module_package(self, run):
@@ -85,9 +91,9 @@ class LifecycleTests(unittest.TestCase):
             def read(_target):
                 return None
 
-        _delete_owned_packages(GonePackageClient(), Path("/tmp/kubeconfig"), ["velero"])
+        _delete_owned_packages(GonePackageClient(), Path("/tmp/kubeconfig"), ["keda"])
         command = run.call_args.args[0]
-        self.assertEqual(command[-3:], ["cozystack.velero", "--ignore-not-found", "--wait=false"])
+        self.assertEqual(command[-3:], ["cozystack.keda", "--ignore-not-found", "--wait=false"])
         self.assertIn("packages.cozystack.io", command)
 
     @patch("cozy_modules.lifecycle.subprocess.run")
@@ -99,11 +105,11 @@ class LifecycleTests(unittest.TestCase):
             def read(_target):
                 return None
 
-        _delete_owned_packages(GonePackageClient(), Path("/tmp/kubeconfig"), ["velero", "keda"])
+        _delete_owned_packages(GonePackageClient(), Path("/tmp/kubeconfig"), ["nfs-csi", "keda"])
         self.assertEqual(run.call_count, 1)
         command = run.call_args.args[0]
-        self.assertEqual(command[-4:], ["cozystack.velero", "cozystack.keda", "--ignore-not-found", "--wait=false"])
-        self.assertNotIn("cozystack.nfs-driver", command)
+        self.assertEqual(command[-4:], ["cozystack.nfs-driver", "cozystack.keda", "--ignore-not-found", "--wait=false"])
+        self.assertNotIn("cozystack.velero", command)
 
     @patch("cozy_modules.lifecycle.subprocess.run")
     def test_waits_for_platform_release_to_observe_the_bundle_change(self, run):
@@ -159,17 +165,17 @@ class LifecycleTests(unittest.TestCase):
             DEPENDENT_RELEASES(Path("/tmp/kubeconfig"), load_catalog(ROOT), {"velero"})
 
     @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {}})
-    def test_platform_dependent_blocks_velero_by_default(self, _status):
-        self.dependents.return_value = [BACKUP_DEPENDENT]
-        with self.assertRaisesRegex(LifecycleError, "platform dependents: velero is required by HelmRelease "
-                                                    "cozy-backup-controller/backupstrategy-controller; pass --allow-platform-dependents"):
-            disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["velero"])
+    def test_live_dependent_blocks_a_shutdown_by_default(self, _status):
+        self.dependents.return_value = [KEDA_DEPENDENT]
+        with self.assertRaisesRegex(LifecycleError, "platform dependents: keda is required by HelmRelease "
+                                                    "tenant-root/autoscaled-app; pass --allow-platform-dependents"):
+            disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda"])
 
     @patch("cozy_modules.lifecycle.kubectl_status", return_value={"modules": {}})
-    def test_accepted_platform_dependent_is_reported(self, _status):
-        self.dependents.return_value = [BACKUP_DEPENDENT]
-        result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["velero"], allow_platform_dependents=True)
-        self.assertEqual(result["platformDependents"], [BACKUP_DEPENDENT])
+    def test_accepted_live_dependent_is_reported(self, _status):
+        self.dependents.return_value = [KEDA_DEPENDENT]
+        result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda"], allow_platform_dependents=True)
+        self.assertEqual(result["platformDependents"], [KEDA_DEPENDENT])
 
     @patch("cozy_modules.lifecycle.subprocess.run")
     def test_volume_verification_catches_released_opentelemetry_pv(self, run):
@@ -195,9 +201,9 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(_orphan_pvcs(Path("/tmp/kubeconfig"), {"velero"}), [])
 
     def test_consecutive_package_modules_share_one_step(self):
-        self.assertEqual(_shutdown_steps(["velero", "nfs-csi", "keda", "opentelemetry", "hubble", "gateway"]),
-                         [["velero", "nfs-csi", "keda"], ["opentelemetry"], ["hubble"], ["gateway"]])
-        self.assertEqual(_shutdown_steps(["velero", "hubble", "keda"]), [["velero"], ["hubble"], ["keda"]])
+        self.assertEqual(_shutdown_steps(["nfs-csi", "keda", "opentelemetry", "hubble", "gateway"]),
+                         [["nfs-csi", "keda"], ["opentelemetry"], ["hubble"], ["gateway"]])
+        self.assertEqual(_shutdown_steps(["nfs-csi", "hubble", "keda"]), [["nfs-csi"], ["hubble"], ["keda"]])
 
     @patch("cozy_modules.lifecycle.time.sleep")
     def test_cleanup_wait_tolerates_a_transient_read_error(self, _sleep):
@@ -217,7 +223,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(len(FakeClient.last.patches), 1)
         patch_body = FakeClient.last.patches[0][1]
         packages = patch_body["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"]
-        self.assertEqual(packages, ["cozystack.velero"])
+        self.assertEqual(packages, ["cozystack.nfs-driver"])
         self.assertEqual(patch_body["metadata"], {"resourceVersion": "7"})
         self.assertEqual(delete.call_args.args[2], ["keda"])
         self.assertEqual(wait.call_args.args[1], 8)
@@ -228,31 +234,32 @@ class LifecycleTests(unittest.TestCase):
         events = []
         with patch("cozy_modules.lifecycle._wait_platform_release", side_effect=lambda *_a: events.append("platform")), \
              patch("cozy_modules.lifecycle._delete_owned_packages", side_effect=lambda _c, _k, ids: events.append(("delete", list(ids)))):
-            result = self.execute(["keda", "velero"])
+            result = self.execute(["keda", "nfs-csi"])
         self.assertEqual(len(FakeClient.last.patches), 1)
         packages = FakeClient.last.patches[0][1]["spec"]["components"]["platform"]["values"]["bundles"]["enabledPackages"]
         self.assertEqual(packages, [])
-        self.assertEqual(events, [("delete", ["velero", "keda"]), "platform"])
-        self.assertEqual(result["packages"]["removed"], ["cozystack.velero", "cozystack.keda"])
+        self.assertEqual(events, [("delete", ["nfs-csi", "keda"]), "platform"])
+        self.assertEqual(result["packages"]["removed"], ["cozystack.nfs-driver", "cozystack.keda"])
 
     def test_package_recreated_by_the_platform_is_removed_again(self):
         with patch("cozy_modules.lifecycle._wait_platform_release") as wait, \
              patch("cozy_modules.lifecycle._delete_owned_packages") as delete, \
-             patch("cozy_modules.lifecycle._present_packages", side_effect=[["velero"], []]):
-            result = self.execute(["keda", "velero"])
-        self.assertEqual([call.args[2] for call in delete.call_args_list], [["velero", "keda"], ["velero"]])
+             patch("cozy_modules.lifecycle._present_packages", side_effect=[["keda"], []]):
+            result = self.execute(["keda", "nfs-csi"])
+        self.assertEqual([call.args[2] for call in delete.call_args_list], [["nfs-csi", "keda"], ["keda"]])
         self.assertEqual(wait.call_count, 2)
-        self.assertEqual(result["packages"]["recreatedAndRemovedAgain"], ["cozystack.velero"])
+        self.assertEqual(result["packages"]["recreatedAndRemovedAgain"], ["cozystack.keda"])
 
     def test_package_that_keeps_coming_back_fails_the_shutdown(self):
         with patch("cozy_modules.lifecycle._wait_platform_release"), \
              patch("cozy_modules.lifecycle._delete_owned_packages"), \
-             patch("cozy_modules.lifecycle._present_packages", return_value=["velero"]):
-            with self.assertRaisesRegex(LifecycleError, "kept being re-created: cozystack.velero"):
-                self.execute(["velero"])
+             patch("cozy_modules.lifecycle._present_packages", return_value=["keda"]):
+            with self.assertRaisesRegex(LifecycleError, "kept being re-created: cozystack.keda"):
+                self.execute(["keda"])
 
     def test_already_removed_bundle_entry_is_not_patched_again(self):
-        with patch("cozy_modules.lifecycle._wait_platform_release") as wait, \
+        with patch.object(FakeClient, "enabled", ["cozystack.keycloak"]), \
+             patch("cozy_modules.lifecycle._wait_platform_release") as wait, \
              patch("cozy_modules.lifecycle._delete_owned_packages"):
             result = self.execute(["nfs-csi"])
         self.assertEqual(FakeClient.last.patches, [])

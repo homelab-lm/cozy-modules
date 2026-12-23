@@ -13,12 +13,17 @@ from .catalog import Module, _read_probe, dependency_order, kubectl_status, load
 from .reconcile import ReadError
 
 
-DISABLEABLE = {"keda", "nfs-csi", "velero", "hubble", "gateway", "ingress", "opentelemetry"}
+DISABLEABLE = {"keda", "nfs-csi", "hubble", "gateway", "ingress", "opentelemetry"}
 PROTECTED = {
     "etcd": "tenant key-value data and member state may be deleted",
     "seaweedfs": "object buckets and backing data volumes may be deleted",
     "monitoring": "metrics, logs, alert state, and persistent data may be deleted",
     "keycloak": "realms, users, and authentication state may be deleted",
+}
+PLATFORM_OWNED = {
+    "velero": "Cozystack emits cozystack.velero with its system bundle on full variants and re-creates it on every "
+              "platform upgrade, and backupstrategy-controller depends on it; removing it needs bundles.disabledPackages "
+              "and a decision about the backup controllers",
 }
 WAIT_SECONDS = 300
 PLATFORM_WAIT_SECONDS = 720
@@ -26,7 +31,6 @@ REVIVAL_ROUNDS = 3
 PACKAGE_RESOURCES = {
     "keda": "cozystack.keda",
     "nfs-csi": "cozystack.nfs-driver",
-    "velero": "cozystack.velero",
 }
 
 
@@ -50,7 +54,7 @@ def _target(module_id: str, profile: Mapping[str, Any]) -> tuple[dict[str, Any],
         return ({"apiVersion": "apps.cozystack.io/v1alpha1", "kind": "Tenant",
                  "namespace": tenant["namespace"], "name": tenant["name"]},
                 {"spec": {module_id: False}})
-    if module_id in {"keda", "nfs-csi", "velero"}:
+    if module_id in PACKAGE_RESOURCES:
         return ({"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.cozystack-platform"}, {})
     if module_id == "hubble":
         return ({"apiVersion": "cozystack.io/v1alpha1", "kind": "Package", "name": "cozystack.networking"},
@@ -343,8 +347,9 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
     requested = set(module_ids)
     if not requested:
         raise LifecycleError("Select at least one module with --module")
-    denied = {module_id: PROTECTED[module_id] for module_id in requested if module_id in PROTECTED}
-    unknown = requested - DISABLEABLE - set(PROTECTED)
+    refusals = {**PROTECTED, **PLATFORM_OWNED}
+    denied = {module_id: refusals[module_id] for module_id in requested if module_id in refusals}
+    unknown = requested - DISABLEABLE - set(refusals)
     if denied or unknown:
         details = [f"{name}: {reason}" for name, reason in sorted(denied.items())]
         details.extend(f"{name}: no reviewed shutdown recipe" for name in sorted(unknown))
