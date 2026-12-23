@@ -10,7 +10,7 @@
 
 1. Rebuild the isolated Talos and Cozystack base from its protected snapshot with `python3 scripts/cleanroom/bootstrap.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR" --execute --reset-existing`. It checks VM identity and rollback snapshots before wiping only test VM disks 9201–9203, then verifies boot order `scsi0;ide2`.
 2. Wait for platform prerequisites with `python3 scripts/cleanroom/prepare-base.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR"`.
-3. Power off, snapshot, and restart only the test VMs: `python3 scripts/cleanroom/snapshot-base.py --name core-replica-YYYYMMDD --execute`.
+3. Power off with Talos, snapshot, and restart only the test VMs: `python3 scripts/cleanroom/snapshot-base.py --name core-replica-YYYYMMDD --talosconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/talosconfig" --execute`. After two minutes, `qm stop` is used only for a test VM that did not stop.
 4. Prepare Secret inputs with `python3 scripts/cleanroom/prepare-secrets.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR"`. It server-side dry-runs Secret admission and waits for the lineage webhook before writing. It accepts only v2 CA and wildcard certificates with AKI/SKI and verifies the chain and matching private key.
 5. Run `python3 -m cozy_modules preflight --profile profiles/acceptance/core.json --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig"`.
 6. Run `scripts/apply --profile profiles/acceptance/core.json --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig" --execute`. Review `verification.json`; success requires every selected module Ready and manager OIDC login HTTP 200.
@@ -37,4 +37,4 @@ In the core acceptance profile, keep ingress enabled while SeaweedFS remains ena
 - Shutdown of etcd, SeaweedFS, Monitoring, and Keycloak is refused because their data requires a manual retention and recovery plan. Other persistent data also requires manual review before shutdown.
 - NFS CSI, Velero, Gateway, and Keycloak can report adjunct manifest or external-runbook operations as skipped while their native module readiness is Ready; those operations are not claimed as applied by `apply`.
 - Cleanroom preparation depends on a private external input directory and the documented SSH aliases. Do not use these scripts against `cozy-vlab-dell`.
-- If acceptance fails, run `scripts/cleanroom/rollback-base.py --name <snapshot> --execute` to restore only the test VMs before retrying.
+- If acceptance fails, run `scripts/cleanroom/rollback-base.py --name <snapshot> --talosconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/talosconfig" --execute` to restore only the test VMs before retrying.

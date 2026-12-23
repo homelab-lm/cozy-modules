@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import argparse
-import os
-from pathlib import Path
 import subprocess
-import time
+from vm_control import stop_test_vms
 
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
 EXPECTED_NAMES = {9201: "clean-cp01", 9202: "clean-cp02", 9203: "clean-cp03"}
@@ -21,6 +19,7 @@ def run(args: list[str], timeout: int = 60, check: bool = True) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True, help="New snapshot name; use a unique name for each base build")
+    parser.add_argument("--talosconfig", required=True, help="External Talos config used to request graceful VM shutdown")
     parser.add_argument("--execute", action="store_true", help="Permit shutdown, snapshots, and restart of VMs 9201-9203")
     parser.add_argument("--leave-stopped", action="store_true", help="Keep the test VMs stopped after snapshots")
     args = parser.parse_args()
@@ -38,18 +37,7 @@ def main() -> None:
             if args.name in snapshots:
                 raise RuntimeError(f"Snapshot {args.name} already exists for VM {vmid}")
 
-    for host, vmids in VM_HOSTS.items():
-        for vmid in vmids:
-            status = run(["ssh", "-o", "BatchMode=yes", host, f"qm status {vmid}"])
-            if "status: running" in status:
-                run(["ssh", "-o", "BatchMode=yes", host, f"qm shutdown {vmid} --timeout 180"], timeout=210)
-            deadline = time.monotonic() + 210
-            while time.monotonic() < deadline:
-                if "status: stopped" in run(["ssh", "-o", "BatchMode=yes", host, f"qm status {vmid}"]):
-                    break
-                time.sleep(5)
-            else:
-                raise RuntimeError(f"VM {vmid} did not stop; snapshots were not started")
+    stop_test_vms(args.talosconfig)
     for host, vmids in VM_HOSTS.items():
         for vmid in vmids:
             run(["ssh", "-o", "BatchMode=yes", host,

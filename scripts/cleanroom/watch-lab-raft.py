@@ -8,9 +8,11 @@ import re
 import subprocess
 import time
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vm_control import stop_test_vms
 
 
-TEST_VMS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
 LAB_NODES = ("10.0.91.171", "10.0.91.172", "10.0.91.173")
 
 
@@ -45,14 +47,6 @@ def read_term(talosconfig: Path) -> int:
     return terms[0]
 
 
-def stop_test_vms() -> None:
-    for host, vmids in TEST_VMS.items():
-        for vmid in vmids:
-            result = run(["ssh", "-o", "BatchMode=yes", host, f"qm shutdown {vmid} --timeout 60"], timeout=75)
-            if result.returncode:
-                run(["ssh", "-o", "BatchMode=yes", host, f"qm stop {vmid}"], timeout=30)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--talosconfig", required=True, type=Path)
@@ -74,7 +68,7 @@ def main() -> None:
             print(f"{stamp()} lab term={term} delta={delta}", flush=True)
             if delta > args.max_increase:
                 print(f"{stamp()} threshold exceeded; shutting down test VMs only", flush=True)
-                stop_test_vms()
+                stop_test_vms(args.talosconfig)
                 print(f"{stamp()} cleanroom shutdown requested", flush=True)
                 return
         except (RuntimeError, OSError, subprocess.TimeoutExpired):
@@ -82,7 +76,7 @@ def main() -> None:
             print(f"{stamp()} lab read failed ({failures}/2); details suppressed", flush=True)
             if failures >= 2:
                 print(f"{stamp()} repeated read failure; shutting down test VMs only", flush=True)
-                stop_test_vms()
+                stop_test_vms(args.talosconfig)
                 return
         time.sleep(args.interval)
 

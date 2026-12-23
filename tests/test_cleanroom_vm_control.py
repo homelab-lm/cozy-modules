@@ -1,0 +1,42 @@
+import importlib.util
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import call, patch
+
+
+ROOT = Path(__file__).parents[1]
+SPEC = importlib.util.spec_from_file_location("cleanroom_vm_control", ROOT / "scripts/cleanroom/vm_control.py")
+control = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+sys.modules[SPEC.name] = control
+SPEC.loader.exec_module(control)
+
+
+class CleanroomVMControlTests(unittest.TestCase):
+    @patch("cleanroom_vm_control.time.sleep")
+    @patch("cleanroom_vm_control.run")
+    def test_uses_talos_shutdown_and_falls_back_to_qm_stop_after_two_minutes(self, run, _sleep):
+        running_status = type("Result", (), {"returncode": 0, "stdout": "status: running"})()
+        stopped_status = type("Result", (), {"returncode": 0, "stdout": "status: stopped"})()
+        ok = type("Result", (), {"returncode": 0, "stdout": ""})()
+        run.side_effect = [ok, ok, ok, *([running_status] * 39), ok, ok, ok, stopped_status, stopped_status, stopped_status]
+        control.stop_test_vms(Path("/private/talosconfig"))
+        shutdowns = [item for item in run.call_args_list if item.args[0][0] == "talosctl"]
+        stops = [item for item in run.call_args_list if "qm stop" in item.args[0][-1]]
+        self.assertEqual(len(shutdowns), 3)
+        self.assertTrue(all("shutdown" in item.args[0] and "--force" in item.args[0] and "--wait=false" in item.args[0]
+                            for item in shutdowns))
+        self.assertEqual(len(stops), 3)
+
+    @patch("cleanroom_vm_control.run")
+    def test_does_not_force_stop_when_talos_shutdown_succeeds(self, run):
+        ok = type("Result", (), {"returncode": 0, "stdout": ""})()
+        stopped_status = type("Result", (), {"returncode": 0, "stdout": "status: stopped"})()
+        run.side_effect = [ok, ok, ok, stopped_status, stopped_status, stopped_status]
+        control.stop_test_vms(Path("/private/talosconfig"))
+        self.assertFalse(any("qm stop" in item.args[0][-1] for item in run.call_args_list))
+
+
+if __name__ == "__main__":
+    unittest.main()
