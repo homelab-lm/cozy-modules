@@ -118,6 +118,18 @@ From the base snapshot, a parallel `apply --execute` reached 11/11 modules and m
 
 A first attempt at that run was stopped by the lab guard. With unthrottled test VM disks the lab Raft term rose from 950 to 955 about two minutes after the third test VM started, while host I/O wait on pve-r640 went from 0.8% to 7.4%. The cleanroom tooling now applies the disk limits after every rollback, snapshot, and bootstrap. With the limits and a staggered VM start the lab term rose by one (955 to 956) across boot and install; the two measures were not tested separately. Evidence is in `evidence/parallel-apply-2026-12-23/`.
 
+## Start order and ComputePlane — 2026-12-23
+
+SeaweedFS no longer waits for Monitoring, and when slots are scarce the modules the manager needs (Ingress, Keycloak) start first, then the modules that others wait for.
+
+From the base snapshot, `apply --execute` at `9ec957c` reached 11/11 modules and manager OIDC HTTP 200 in 839.657 seconds, against 992.01 seconds for the parallel run above. SeaweedFS was Ready at 557 seconds instead of 851. The heavy modules slowed each other down: Monitoring took 626 seconds (405 before), Keycloak 666 (560 before), and Etcd 237 (102 before). The longest chain is now Keycloak, then OpenTelemetry (ready at 709 seconds), Hubble alone (781), and the manager with login (59 seconds).
+
+ComputePlane was then enabled on the same cluster with the tool. `apply --execute` returned success after 862.905 seconds with 12/12 modules; its probe covers the Tenant flag, the tenant module, `WorkloadsReady`, the control-plane Deployment, and the `computeplane-cluster-cilium` HelmRelease. The nested cluster had one Ready worker on v1.35.6, reached through the tenant ingress host. A disposable `pause` pod became Ready there in 52 seconds and its namespace was deleted. The other nested add-ons were still installing when the probe passed. ComputePlane was removed afterwards with `computeplane: false` on the Tenant; there is no disable recipe for it.
+
+Both runs disturbed the lab that shares the NVMe pools, with the test VM disks limited to 1500 IOPS and 100 MB/s: its Raft term rose from 961 to 973 across the from-scratch run and from 973 to 993 while ComputePlane installed. During an earlier attempt its etcd logged `slow fdatasync` of 1 to 8.3 seconds on the pve-r640 members. The lab kept 11/11 nodes and 159/159 HelmReleases Ready throughout; by owner decision the guard now stops on a lost lab node or HelmRelease, not on elections. Evidence is in `evidence/start-order-2026-12-23/`.
+
+Not covered: a child tenant with native Monitoring. The fixture reserves 32 CPU and 48 GiB of memory; with the core profile installed the cleanroom nodes had 17 CPU and 25 GiB unrequested.
+
 ## Remaining environment acceptance
 
 - Native tenant flags and Hubble configuration can be planned against the
