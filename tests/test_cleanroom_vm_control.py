@@ -14,6 +14,20 @@ SPEC.loader.exec_module(control)
 
 
 class CleanroomVMControlTests(unittest.TestCase):
+    @patch("cleanroom_vm_control.run")
+    def test_sets_boot_order_while_stopped_and_requires_no_pending_change(self, run):
+        current = type("Result", (), {"returncode": 0, "stdout": "cur boot: order=scsi0;ide2\n"})()
+        run.side_effect = [type("Result", (), {"returncode": 0, "stdout": ""})(), current]
+        control.set_boot_order("pve-r630", 9201)
+        self.assertIn("qm set 9201 --boot order='scsi0;ide2'", run.call_args_list[0].args[0][-1])
+
+    @patch("cleanroom_vm_control.run")
+    def test_rejects_a_boot_order_that_is_still_pending(self, run):
+        run.side_effect = [type("Result", (), {"returncode": 0, "stdout": ""})(),
+                           type("Result", (), {"returncode": 0, "stdout": "new boot: order=scsi0;ide2\n"})()]
+        with self.assertRaisesRegex(RuntimeError, "pending Proxmox configuration"):
+            control.set_boot_order("pve-r630", 9201)
+
     @patch("cleanroom_vm_control.time.sleep")
     @patch("cleanroom_vm_control.run")
     def test_restarts_an_unreachable_test_vm_with_talos_then_qm_stop_fallback(self, run, _sleep):

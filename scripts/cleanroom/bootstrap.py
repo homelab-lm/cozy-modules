@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
-from vm_control import restart_unreachable_test_vm
+from vm_control import restart_unreachable_test_vm, set_boot_order
 
 
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
@@ -148,10 +148,10 @@ def main() -> None:
     if any(not path.is_file() for path in required):
         raise RuntimeError("External Talos inputs are incomplete")
     check_snapshots()
-    start_stopped_vms()
     for host, vmids in VM_HOSTS.items():
         for vmid in vmids:
-            run(["ssh", "-o", "BatchMode=yes", host, f"qm set {vmid} --boot 'order=scsi0;ide2'"])
+            set_boot_order(host, vmid)
+    start_stopped_vms()
     wait_existing_talos(talosconfig)
     reset_test_nodes(talosconfig)
 

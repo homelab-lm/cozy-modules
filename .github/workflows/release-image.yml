@@ -22,6 +22,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      manager_image_digest: ${{ steps.image.outputs.digest }}
     env:
       RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
     steps:
@@ -56,6 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+      MANAGER_IMAGE_DIGEST: ${{ needs.build.outputs.manager_image_digest }}
       COZYPKG_SHA256: c92103247217a289f03388a2251337cb8761b34c1eee4745a3ee92b44c21f1c4
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +90,7 @@ jobs:
         id: package
         run: |
           set -euo pipefail
-          python scripts/stage-package.py "$RUNNER_TEMP/release"
+          python scripts/stage-package.py "$RUNNER_TEMP/release" --manager-image-digest "$MANAGER_IMAGE_DIGEST"
           "$RUNNER_TEMP/cozypkg" validate "$RUNNER_TEMP/release" --helm-lint
           package_output=$("$RUNNER_TEMP/cozypkg" push "oci://ghcr.io/homelab-lm/cozy-modules:$RELEASE_TAG" --path "$RUNNER_TEMP/release" --source "https://github.com/homelab-lm/cozy-modules" --revision "$GITHUB_SHA" --helm-lint --reproducible 2>&1)
           printf '%s\n' "$package_output"

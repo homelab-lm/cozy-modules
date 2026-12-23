@@ -55,6 +55,8 @@ class ManagerPackageTests(unittest.TestCase):
         self.assertIn("packages: write", workflow)
         self.assertIn('cozypkg" push "oci://ghcr.io/homelab-lm/cozy-modules:$RELEASE_TAG"', workflow)
         self.assertIn("package_artifact=ghcr.io/homelab-lm/cozy-modules@", workflow)
+        self.assertIn("manager_image_digest: ${{ steps.image.outputs.digest }}", workflow)
+        self.assertIn('--manager-image-digest "$MANAGER_IMAGE_DIGEST"', workflow)
 
     def test_chart_mounts_the_same_profile_used_for_delivery(self):
         values = (ROOT / "packages/manager/values-ci.yaml").read_text()
@@ -80,6 +82,15 @@ class ManagerPackageTests(unittest.TestCase):
             self.assertTrue((release / "packages/manager/Chart.yaml").is_file())
             self.assertTrue((release / "catalog/core/etcd/module.json").is_file())
             self.assertFalse((release / "packages/manager/bundle").exists())
+
+    def test_staging_pins_the_built_manager_image_digest(self):
+        digest = "sha256:" + "b" * 64
+        with tempfile.TemporaryDirectory() as directory:
+            release = stage_package.stage(Path(directory) / "release", digest)
+            values = (release / "packages/manager/values.yaml").read_text()
+            self.assertIn(f"ghcr.io/homelab-lm/cozy-modules-manager@{digest}", values)
+            profile = (release / "catalog/profiles/acceptance/core.json").read_text()
+            self.assertIn(f"ghcr.io/homelab-lm/cozy-modules-manager@{digest}", profile)
 
 
 if __name__ == "__main__":

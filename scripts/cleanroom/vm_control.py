@@ -7,6 +7,7 @@ import time
 
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
 VM_NODES = {9201: "10.0.91.151", 9202: "10.0.91.152", 9203: "10.0.91.153"}
+BOOT_ORDER = "scsi0;ide2"
 
 
 def run(args: list[str], timeout: int = 30, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -58,3 +59,10 @@ def restart_unreachable_test_vm(talosconfig: Path, host: str, vmid: int, node: s
     if not stopped:
         run(["ssh", "-o", "BatchMode=yes", host, f"qm stop {vmid}"], timeout=30)
     run(["ssh", "-o", "BatchMode=yes", host, f"qm start {vmid}"], timeout=30)
+
+
+def set_boot_order(host: str, vmid: int) -> None:
+    run(["ssh", "-o", "BatchMode=yes", host, f"qm set {vmid} --boot order='{BOOT_ORDER}'"], timeout=30)
+    pending = run(["ssh", "-o", "BatchMode=yes", host, f"qm pending {vmid}"], timeout=30).stdout
+    if any(line.lstrip().startswith(("new ", "delete ")) for line in pending.splitlines()):
+        raise RuntimeError(f"VM {vmid} still has pending Proxmox configuration")

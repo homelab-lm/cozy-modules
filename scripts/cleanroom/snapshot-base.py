@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
-from vm_control import stop_test_vms
+from vm_control import set_boot_order, stop_test_vms
 
 VM_HOSTS = {"pve-r630": (9201, 9203), "pve-r640": (9202,)}
 EXPECTED_NAMES = {9201: "clean-cp01", 9202: "clean-cp02", 9203: "clean-cp03"}
@@ -38,6 +38,9 @@ def main() -> None:
                 raise RuntimeError(f"Snapshot {args.name} already exists for VM {vmid}")
 
     stop_test_vms(args.talosconfig)
+    for host, vmids in VM_HOSTS.items():
+        for vmid in vmids:
+            set_boot_order(host, vmid)
     for host, vmids in VM_HOSTS.items():
         for vmid in vmids:
             run(["ssh", "-o", "BatchMode=yes", host,
