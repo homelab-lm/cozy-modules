@@ -41,6 +41,8 @@ def parser() -> argparse.ArgumentParser:
             action.add_argument("--execute", action="store_true", help="Explicitly permit writes; default is server dry-run")
             action.add_argument("--max-parallel", type=int, default=4,
                                 help="Modules that may wait for readiness at the same time; 1 applies them one by one")
+            action.add_argument("--no-wait", action="store_true",
+                                help="With --execute: leave the apply running on this machine and return at once")
     shutdown = subcommands.add_parser("disable", help="Disable reviewed modules; dry-run unless --execute is specified")
     shutdown.add_argument("--catalog", type=Path, default=argparse.SUPPRESS)
     shutdown.add_argument("--profile", type=Path, required=True)
@@ -65,6 +67,12 @@ def main() -> int:
             if arguments.command == "preflight":
                 assert_cluster(load_profile(arguments.profile), arguments.kubeconfig)
                 output = preflight(arguments.catalog, arguments.profile, kubeconfig=arguments.kubeconfig)
+            elif arguments.no_wait:
+                if not arguments.execute:
+                    raise ValueError("--no-wait requires --execute; a dry run has nothing to leave running")
+                from .background import start_apply
+                output = start_apply(arguments.catalog, arguments.profile, arguments.kubeconfig,
+                                     max_parallel=arguments.max_parallel)
             else:
                 output = run_apply(arguments.catalog, arguments.profile, arguments.kubeconfig, execute=arguments.execute,
                                    max_parallel=arguments.max_parallel)

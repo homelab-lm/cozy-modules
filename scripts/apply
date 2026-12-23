@@ -5,7 +5,20 @@ export COZY_MODULES_START_EPOCH="$(date +%s)"
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 runtime=$(mktemp -d)
 trap 'rm -rf -- "$runtime"' EXIT HUP INT TERM
+detached=false
+for argument in "$@"; do
+  if [ "$argument" = "--no-wait" ]; then detached=true; fi
+done
 python3 -m venv "$runtime"
 "$runtime/bin/python" -m pip install --quiet --require-hashes --requirement "$root/requirements.lock"
 cd "$root"
-"$runtime/bin/python" -m cozy_modules apply "$@"
+if [ "$detached" = true ]; then
+  # The detached apply keeps using this environment and removes it when it ends.
+  if COZY_MODULES_RUNTIME="$runtime" "$runtime/bin/python" -m cozy_modules apply "$@"; then
+    trap - EXIT HUP INT TERM
+  else
+    exit $?
+  fi
+else
+  "$runtime/bin/python" -m cozy_modules apply "$@"
+fi

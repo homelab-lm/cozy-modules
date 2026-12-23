@@ -15,6 +15,8 @@
 5. Run `python3 -m cozy_modules preflight --profile profiles/acceptance/core.json --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig"`.
 6. Run `scripts/apply --profile profiles/acceptance/core.json --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig" --execute`. Review `verification.json`; success requires every selected module Ready and manager OIDC login HTTP 200. Modules whose dependencies have finished wait for readiness at the same time, four by default; pass `--max-parallel 1` to apply them one by one. Hubble always runs alone because it restarts Cilium on every node. The result lists when each module started and became Ready under `native.timings`.
 
+Add `--no-wait` to `--execute` to get the prompt back at once. The command checks the profile and prerequisites, leaves the same apply running in a detached process on this machine, and prints its process ID, a log file, and a result file. Follow it with `python -m cozy_modules status --live --kubeconfig <path>`; the final result is written to the result file and to `verification.json`. The detached apply stops if this machine sleeps or shuts down. Run apply again to resume: modules already installed are skipped. A second `--no-wait` for the same cluster is refused while the first is still running.
+
 ## Disable reviewed modules
 
 Dry-run is the default. For an approved group, repeat `--module` once per module:
