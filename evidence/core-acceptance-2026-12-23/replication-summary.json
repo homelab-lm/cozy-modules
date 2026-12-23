@@ -1,0 +1,44 @@
+{
+  "profile": "profiles/acceptance/core.json",
+  "result": "passed",
+  "applyRuns": [
+    {
+      "run": 1,
+      "success": true,
+      "durationSeconds": 1515.904,
+      "commandDurationSeconds": 1518.831,
+      "readyModules": ["ingress", "monitoring", "etcd", "seaweedfs", "nfs-csi", "velero", "gateway", "hubble", "keycloak", "opentelemetry", "keda"],
+      "managerLoginHTTP": 200,
+      "shutdownDryRun": "blocked by dependency-closure bug; no shutdown writes executed"
+    },
+    {
+      "run": 2,
+      "success": true,
+      "durationSeconds": 1455.608,
+      "commandDurationSeconds": 1458.284,
+      "readyModules": ["ingress", "monitoring", "etcd", "seaweedfs", "nfs-csi", "velero", "gateway", "hubble", "keycloak", "opentelemetry", "keda"],
+      "managerLoginHTTP": 200
+    }
+  ],
+  "shutdown": {
+    "result": "passed",
+    "singleUninterruptedRunRecorded": false,
+    "note": "Earlier interrupted attempts had already disabled opentelemetry, nfs-csi, keda, hubble and gateway; the final run at 06:34Z only had to remove velero, which a failed platform revision had re-created at 06:12:55Z while VM 9201 was powered off.",
+    "requestedModules": ["keda", "nfs-csi", "velero", "hubble", "gateway", "opentelemetry"],
+    "keptEnabled": ["ingress", "seaweedfs", "monitoring", "etcd", "keycloak"],
+    "packagesAbsentAfterFiveMinuteCheck": ["cozystack.keda", "cozystack.nfs-driver", "cozystack.velero"],
+    "helmReleasesAbsentAfterFiveMinuteCheck": ["cozy-keda/keda", "cozy-nfs-driver/nfs-driver", "cozy-velero/velero"],
+    "selectedPVCsAndPVsRemaining": [],
+    "platformHelmRelease": {"generation": 8, "observedGeneration": 8, "ready": true}
+  },
+  "labRaft": {
+    "startTime": "2026-12-23T03:21:22Z",
+    "startTerm": 945,
+    "finalTime": "2026-12-23T06:44:50Z",
+    "finalTerm": 947,
+    "delta": 2,
+    "stopThresholdExceeded": false
+  },
+  "testVMs": {"ids": [9201, 9202, 9203], "finalPowerState": "stopped"},
+  "manualModuleRepairs": []
+}

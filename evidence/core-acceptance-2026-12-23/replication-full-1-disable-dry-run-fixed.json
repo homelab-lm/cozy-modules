@@ -1,0 +1,34 @@
+{
+  "actions": [
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "velero"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "opentelemetry"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "nfs-csi"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "keda"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "hubble"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "gateway"
+    }
+  ],
+  "mode": "dry-run",
+  "success": true,
+  "verification": [
+    "owned HelmReleases and workloads absent",
+    "no module PVCs or retained volumes"
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "deliveryProfile": "embedded",
+  "foundation": {
+    "checked": [
+      "ciliumClusterwideNetworkPolicyCRD",
+      "ciliumNetworkPolicyCRD",
+      "monitoringStorageClass",
+      "networkingPackage",
+      "packagesRepository",
+      "platformHelmRelease",
+      "platformPackage",
+      "tenant"
+    ],
+    "cozystackVersion": "1.8.0",
+    "monitoringStorageClass": "replicated",
+    "ready": true
+  },
+  "profile": "cleanroom",
+  "ready": true,
+  "secretReferences": [
+    {
+      "key": "ca.crt",
+      "name": "cleanroom-ca",
+      "namespace": "cozy-modules-system"
+    },
+    {
+      "key": ".dockerconfigjson",
+      "name": "cozy-modules-ghcr",
+      "namespace": "cozy-modules-system",
+      "type": "kubernetes.io/dockerconfigjson"
+    },
+    {
+      "key": "cookie-secret",
+      "name": "cozy-modules-oauth2-proxy",
+      "namespace": "cozy-modules-system"
+    },
+    {
+      "key": "client-secret-key",
+      "name": "cozy-modules-oidc-client",
+      "namespace": "cozy-modules-system"
+    },
+    {
+      "key": "password",
+      "name": "cozy-modules-test-user",
+      "namespace": "cozy-modules-system"
+    },
+    {
+      "key": "tls.crt",
+      "name": "cozy-modules-tls",
+      "namespace": "cozy-modules-system"
+    },
+    {
+      "key": ".dockerconfigjson",
+      "name": "cozy-modules-ghcr",
+      "namespace": "cozy-system",
+      "type": "kubernetes.io/dockerconfigjson"
+    },
+    {
+      "key": "cloud",
+      "name": "cleanroom-backup-credentials",
+      "namespace": "cozy-velero"
+    }
+  ],
+  "selectedModules": [
+    "etcd",
+    "gateway",
+    "hubble",
+    "ingress",
+    "keda",
+    "keycloak",
+    "monitoring",
+    "nfs-csi",
+    "opentelemetry",
+    "seaweedfs",
+    "velero"
+  ]
+}

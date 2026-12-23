@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 187, in <module>
+    main()
+    ~~~~^^
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 133, in main
+    fresh_ips = {index: wait_for(lambda i=index: find_lease(i, private, args.edge_host), 600,
+                        ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                 f"fresh VM {index} identity and disks") for index in EXPECTED}
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 53, in wait_for
+    raise RuntimeError(f"Timed out waiting for {description}")
+RuntimeError: Timed out waiting for fresh VM 1 identity and disks

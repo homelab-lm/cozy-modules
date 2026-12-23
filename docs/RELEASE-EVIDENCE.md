@@ -82,6 +82,18 @@ to the existing replicated storage constraint. The UI's audit dialog
 accurately reports no file-backed records; the cluster log query proves
 collection. Use the native logging service for retention and audit searches.
 
+## Cleanroom core replication — 2026-12-23
+
+PR #82 was merged as `777adf90cba4432aefc80270d9aa7fd2b1e811fe`. From the repository-only bootstrap and a protected base snapshot, two core-profile `apply --execute` runs each reached all 11 selected module readiness probes and manager OIDC HTTP 200. The successful second apply took 1455.608 seconds (command duration 1458.284 seconds).
+
+The shutdown did not pass in a single run. Three shutdown defects were found and fixed during these runs (PRs #83, #84 and #85). Earlier `disable --execute` attempts on the second cluster were interrupted, and by 06:31Z they had already left OpenTelemetry, NFS CSI, KEDA, Hubble and Gateway disabled. Control-plane VM 9201 was powered off from about 05:48Z until it was started again after 06:17Z; in that window platform release revision 7 failed (06:12:52Z) and the `cozystack.velero` Package was re-created three seconds later. With three nodes Ready and the platform release at revision 8 (06:23:00Z), the final `disable --execute` finished at 06:34Z for all six modules (`replication-full-2-disable-execute-final.json`); only Velero still needed changes in that run. SeaweedFS and ingress stayed enabled. A single uninterrupted disable of all six modules from a fully enabled cluster has not been recorded.
+
+A five-minute follow-up found the three package-owned add-ons and HelmReleases absent, no selected PVCs/PVs, and the platform HelmRelease Ready at generation 8 / observedGeneration 8.
+
+The lab Raft term stayed at 945 through the first sample and ended at 947 (`+2`). No module repair was performed after apply. ComputePlane, child-tenant Monitoring, GPU cleanup, and production-profile acceptance remain outside this evidence. Machine-readable results and run logs are in `evidence/core-acceptance-2026-12-23/` and `verification.json`.
+
+The shutdown wait should capture the platform HelmRelease generation before the package patch. [Issue #86](https://github.com/homelab-lm/cozy-modules/issues/86) tracks that follow-up.
+
 ## Remaining environment acceptance
 
 - Native tenant flags and Hubble configuration can be planned against the

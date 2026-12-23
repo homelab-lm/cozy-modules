@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 189, in <module>
+    main()
+    ~~~~^^
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 133, in main
+    reset_test_nodes(talosconfig)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 78, in reset_test_nodes
+    run(["talosctl", "reset", "--talosconfig", str(talosconfig), "--endpoints", ",".join(NODES),
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         "--nodes", ",".join(NODES), "--graceful=false", "--reboot", "--wait=false",
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         "--system-labels-to-wipe", "STATE,EPHEMERAL,ETCD", "--user-disks-to-wipe", "/dev/sdb"], timeout=120)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-worktrees/cleanroom-integration/scripts/cleanroom/bootstrap.py", line 27, in run
+    raise RuntimeError(f"{args[0]} failed (exit {result.returncode}): {detail}")
+RuntimeError: talosctl failed (exit 1): 10.0.91.153: error getting server version: rpc error: code = Unavailable desc = connection error: desc = "transport: Error while dialing: dial tcp 10.0.91.153:50000: connect: network is unreachable"
