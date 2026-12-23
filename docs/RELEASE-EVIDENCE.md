@@ -108,6 +108,16 @@ Velero is not an optional package. Cozystack 1.8.0 emits `cozystack.velero` in `
 
 With KEDA and NFS CSI enabled again (86.989 seconds, 11/11 modules, manager OIDC HTTP 200), one `disable --execute` of KEDA, NFS CSI, Hubble, Gateway, and OpenTelemetry finished in 61 seconds of wall time: one bundle patch for both packages, both Packages deleted without waiting for the platform, and no Package re-created (`disable-execute.json`). The cluster settled at 08:37:47Z with 3/3 nodes and 110/110 HelmReleases Ready, and for the next five minutes showed no Package, HelmRelease, or pod of the five modules, with Velero and `backupstrategy-controller` Ready (`post-disable-check.json`). The lab Raft term stayed at 950 through all of these runs. Evidence is in `evidence/fast-shutdown-2026-12-23/`.
 
+## Parallel apply — 2026-12-23
+
+`apply --execute` now lets up to `--max-parallel` modules (default 4) wait for readiness at the same time once their dependencies have finished. Writes are still made one at a time, package entries that start together go in one platform write, and Hubble runs alone because it restarts Cilium on every node. The result reports per-module timings.
+
+On the cleanroom cluster, re-enabling KEDA, NFS CSI, Hubble, Gateway, and OpenTelemetry took 198.242 seconds one by one and 131.557 seconds in parallel. A third round that also merged the package writes took 153.235 seconds. Each round disables and re-enables Hubble, so the spread between rounds is dominated by the Cilium restart.
+
+From the base snapshot, a parallel `apply --execute` reached 11/11 modules and manager OIDC HTTP 200 in 992.01 seconds, against 1455.608 seconds for the one-by-one run recorded above. The two runs are not like for like: the test VM disks were limited to 1500 IOPS and 100 MB/s in the parallel run and unlimited in the earlier one. The longest chain was Monitoring (405 seconds), then SeaweedFS (444 seconds, started only after Monitoring), Hubble (75 seconds), and the manager with login (66 seconds). Image pulls were 43 distinct images and 3.1 GiB, the slowest 55 seconds. Flux ran with `--concurrent=5` and `--requeue-dependency=30s` and emitted 360 DependencyNotReady events during the apply.
+
+A first attempt at that run was stopped by the lab guard. With unthrottled test VM disks the lab Raft term rose from 950 to 955 about two minutes after the third test VM started, while host I/O wait on pve-r640 went from 0.8% to 7.4%. The cleanroom tooling now applies the disk limits after every rollback, snapshot, and bootstrap. With the limits and a staggered VM start the lab term rose by one (955 to 956) across boot and install; the two measures were not tested separately. Evidence is in `evidence/parallel-apply-2026-12-23/`.
+
 ## Remaining environment acceptance
 
 - Native tenant flags and Hubble configuration can be planned against the
