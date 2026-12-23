@@ -62,6 +62,18 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(command[-3:], ["cozystack.velero", "--ignore-not-found", "--wait=false"])
         self.assertIn("packages.cozystack.io", command)
 
+    @patch("cozy_modules.lifecycle.subprocess.run")
+    def test_waits_for_platform_release_to_observe_the_bundle_change(self, run):
+        import json
+        run.return_value = type("Result", (), {"returncode": 0, "stdout": json.dumps({
+            "metadata": {"generation": 8},
+            "status": {"observedGeneration": 8, "conditions": [{"type": "Ready", "status": "True"}]},
+        })})()
+        from cozy_modules.lifecycle import _wait_platform_release
+        _wait_platform_release(Path("/tmp/kubeconfig"))
+        command = run.call_args.args[0]
+        self.assertIn("cozystack-platform", command)
+
     @patch("cozy_modules.lifecycle.time.sleep")
     @patch("cozy_modules.lifecycle.subprocess.run")
     def test_cleanroom_otel_cleanup_deletes_only_its_trace_pvcs(self, run, _sleep):
@@ -120,6 +132,7 @@ class LifecycleTests(unittest.TestCase):
     @patch("cozy_modules.lifecycle.KubectlClient", FakeClient)
     def test_execute_removes_only_selected_package_and_verifies_cleanup(self, _status, _pvcs):
         with patch("cozy_modules.lifecycle._read_probe", return_value={"state": "not-found"}), \
+             patch("cozy_modules.lifecycle._wait_platform_release"), \
              patch("cozy_modules.lifecycle._delete_owned_package"):
             result = disable_modules(ROOT, self.profile, Path("/tmp/kubeconfig"), ["keda"], execute=True)
         self.assertTrue(result["success"])

@@ -130,6 +130,29 @@ def _delete_owned_package(client: KubectlClient, kubeconfig: Path, module_id: st
     raise LifecycleError(f"Module-owned Package {package_name} did not disappear")
 
 
+def _wait_platform_release(kubeconfig: Path) -> None:
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        result = subprocess.run(
+            ["kubectl", "--kubeconfig", str(kubeconfig), "get", "helmrelease", "cozystack-platform",
+             "-n", "cozy-system", "-o", "json"],
+            capture_output=True, text=True, timeout=30,
+        )
+        if result.returncode == 0:
+            try:
+                release = json.loads(result.stdout)
+                generation = release.get("metadata", {}).get("generation")
+                observed = release.get("status", {}).get("observedGeneration")
+                ready = any(condition.get("type") == "Ready" and condition.get("status") == "True"
+                            for condition in release.get("status", {}).get("conditions", []))
+                if isinstance(generation, int) and isinstance(observed, int) and observed >= generation and ready:
+                    return
+            except json.JSONDecodeError:
+                pass
+        time.sleep(5)
+    raise LifecycleError("Platform HelmRelease did not reconcile the removed bundle entry")
+
+
 def _cleanup_cleanroom_otel_pvcs(kubeconfig: Path, profile: Mapping[str, Any]) -> None:
     if profile.get("id") != "cleanroom":
         return
@@ -189,7 +212,7 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
     if blockers:
         raise LifecycleError("Shutdown refused by reverse dependencies: " + "; ".join(blockers))
     actions = [{"module": module_id, "action": (
-        "remove bundle entry, delete the owned Package, and wait for its HelmRelease"
+        "remove bundle entry, wait for cozystack-platform, delete the owned Package, and wait for its HelmRelease"
         if module_id in PACKAGE_RESOURCES else
         "disable root tracing and remove only cleanroom trace PVCs"
         if module_id == "opentelemetry" and profile.get("id") == "cleanroom" else
@@ -217,6 +240,7 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
         client.merge_patch(target, patch)
         probes = _absent_probes(modules[module_id])
         if module_id in PACKAGE_RESOURCES:
+            _wait_platform_release(kubeconfig)
             _delete_owned_package(client, kubeconfig, module_id)
         deadline = time.monotonic() + WAIT_SECONDS
         remaining = probes
