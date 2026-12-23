@@ -471,6 +471,31 @@ class ParallelApplyTests(unittest.TestCase):
         self.assertTrue(result["success"], result["errors"])
         self.assertEqual(len(self.platform_writes(client)), 2)
 
+    def test_exclusive_module_waits_alone_after_the_others(self):
+        import threading
+        self.enable("monitoring", "hubble", "etcd", "keda")
+        self.resources.update(dict([resource("cozystack.io/v1alpha1", "Package", "cozystack.networking", None,
+                                             components={"cilium": {"values": {}}})]))
+        waiting = set()
+        overlaps = []
+        guard = threading.Lock()
+
+        class OverlapClient(Client):
+            def wait_module(self, module, profile):
+                with guard:
+                    waiting.add(module.id)
+                    overlaps.append((module.id, sorted(waiting)))
+                import time
+                time.sleep(0.05)
+                with guard:
+                    waiting.discard(module.id)
+                return super().wait_module(module, profile)
+
+        result = apply_profile(ROOT, self.profile, execute=True, client=OverlapClient(self.resources), max_parallel=4)
+        self.assertTrue(result["success"], result["errors"])
+        self.assertEqual(overlaps[-1], ("hubble", ["hubble"]))
+        self.assertTrue(all("hubble" not in together for module_id, together in overlaps if module_id != "hubble"))
+
     def test_execute_reports_when_each_module_started_and_became_ready(self):
         self.enable("etcd", "keda")
         result = apply_profile(ROOT, self.profile, execute=True, client=Client(self.resources))

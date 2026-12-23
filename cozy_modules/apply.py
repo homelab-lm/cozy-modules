@@ -32,6 +32,8 @@ CONFLICT_RETRY_WINDOW_SECONDS = 60.0
 CONFLICT_RETRY_INITIAL_BACKOFF_SECONDS = 0.25
 CONFLICT_RETRY_MAX_BACKOFF_SECONDS = 5.0
 DEFAULT_MAX_PARALLEL = 4
+# Hubble changes Cilium on every node; other installs stall while the agents restart, so it runs alone.
+EXCLUSIVE_MODULES = {"hubble"}
 
 
 class KubernetesClient(Protocol):
@@ -314,6 +316,16 @@ def apply_profile(
                 # A module can start once every enabled dependency has finished, ready or not.
                 startable = [module_id for module_id in remaining if all(
                     dependency in finished or dependency not in ordered for dependency in modules[module_id].dependencies)]
+                exclusive_running = any(module_id in EXCLUSIVE_MODULES for module_id in running.values())
+                shared = [module_id for module_id in startable if module_id not in EXCLUSIVE_MODULES]
+                if exclusive_running:
+                    startable = []
+                elif shared:
+                    startable = shared
+                elif running:
+                    startable = []
+                else:
+                    startable = startable[:1]
                 with writes:
                     for module_id in startable:
                         if not any(dependency in failed_modules for dependency in modules[module_id].dependencies):
