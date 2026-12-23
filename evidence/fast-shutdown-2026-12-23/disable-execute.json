@@ -1,0 +1,37 @@
+{
+  "actions": [
+    {
+      "action": "remove bundle entries in one patch, delete the owned Packages, wait for their HelmReleases, and confirm after cozystack-platform reconciles that none was re-created",
+      "module": "nfs-csi"
+    },
+    {
+      "action": "remove bundle entries in one patch, delete the owned Packages, wait for their HelmReleases, and confirm after cozystack-platform reconciles that none was re-created",
+      "module": "keda"
+    },
+    {
+      "action": "disable root tracing and remove only cleanroom trace PVCs",
+      "module": "opentelemetry"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "hubble"
+    },
+    {
+      "action": "disable reviewed activation and wait for owned resources to disappear",
+      "module": "gateway"
+    }
+  ],
+  "mode": "execute",
+  "packages": {
+    "recreatedAndRemovedAgain": [],
+    "removed": [
+      "cozystack.nfs-driver",
+      "cozystack.keda"
+    ]
+  },
+  "success": true,
+  "verification": [
+    "owned HelmReleases and workloads absent",
+    "no module PVCs or retained volumes"
+  ]
+}

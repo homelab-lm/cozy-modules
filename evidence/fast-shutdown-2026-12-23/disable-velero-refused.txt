@@ -1,0 +1,1 @@
+Shutdown refused: velero: Cozystack emits cozystack.velero with its system bundle on full variants and re-creates it on every platform upgrade, and backupstrategy-controller depends on it; removing it needs bundles.disabledPackages and a decision about the backup controllers

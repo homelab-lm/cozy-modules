@@ -1,0 +1,1 @@
+Shutdown refused by platform dependents: velero is required by HelmRelease cozy-backup-controller/backupstrategy-controller; pass --allow-platform-dependents to accept that they stop reconciling

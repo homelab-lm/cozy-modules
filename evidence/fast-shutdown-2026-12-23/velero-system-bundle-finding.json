@@ -1,0 +1,40 @@
+{
+  "finding": "cozystack.velero is a default system package of the Cozystack 1.8.0 full variants, not an optional package under bundles.enabledPackages",
+  "observedAt": "2026-12-23T08:27:52Z",
+  "cluster": "cleanroom (https://10.0.91.150:6443), Cozystack 1.8.0, variant isp-full",
+  "shutdownAttempt": {
+    "started": "2026-12-23T08:23:41Z",
+    "requestedModules": ["keda", "nfs-csi", "velero", "hubble", "gateway", "opentelemetry"],
+    "enabledPackagesAfterPatch": ["cozystack.keycloak", "cozystack.keycloak-operator"],
+    "outcome": "the test run was stopped at 08:29Z while it waited for cozystack.velero to disappear; KEDA and NFS CSI were removed"
+  },
+  "platformHelmRelease": {
+    "name": "cozy-system/cozystack-platform",
+    "revision": 12,
+    "status": "deployed",
+    "lastDeployed": "2026-12-23T08:23:47Z",
+    "generation": 12,
+    "observedGeneration": 12
+  },
+  "recreatedPackage": {
+    "name": "cozystack.velero",
+    "creationTimestamp": "2026-12-23T08:23:50Z",
+    "fieldManager": "helm-controller (Apply)",
+    "annotations": {"helm.sh/resource-policy": "keep", "meta.helm.sh/release-name": "cozystack-platform"},
+    "helmRelease": "cozy-velero/velero installed again as revision 1"
+  },
+  "revision12Manifest": {
+    "source": "helm get manifest cozystack-platform -n cozy-system",
+    "packagesFromSystemBundle": ["cozystack.backup-controller", "cozystack.backupstrategy-controller", "cozystack.velero", "cozystack.keycloak", "cozystack.keycloak-operator"],
+    "packageSourceOnly": ["cozystack.keda", "cozystack.nfs-driver"]
+  },
+  "upstream": {
+    "repository": "https://github.com/cozystack/cozystack",
+    "tag": "v1.8.0",
+    "file": "packages/core/platform/templates/bundles/system.yaml",
+    "veleroHelper": "cozystack.platform.package.full.default",
+    "optionalHelper": "cozystack.platform.package.optional.default (cozystack.nfs-driver, cozystack.keda)",
+    "supportedRemoval": "bundles.disabledPackages"
+  },
+  "earlierOccurrence": "2026-12-23T06:12:55Z, three seconds after platform revision 7; attributed at the time to a failed upgrade on a two-node cluster"
+}
