@@ -113,7 +113,8 @@ def disable_modules(root: Path, profile: Mapping[str, Any], kubeconfig: Path, mo
         details.extend(f"{name}: no reviewed shutdown recipe" for name in sorted(unknown))
         raise LifecycleError("Shutdown refused: " + "; ".join(details))
     modules = load_catalog(root)
-    order = list(reversed(dependency_order(modules, sorted(requested))))
+    dependency_sequence = dependency_order(modules, sorted(requested))
+    order = [module_id for module_id in reversed(dependency_sequence) if module_id in requested]
     observed = kubectl_status(modules, kubeconfig)
     blockers = _active_reverse_dependencies(modules, requested, observed)
     if blockers:
