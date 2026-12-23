@@ -45,6 +45,8 @@ def parser() -> argparse.ArgumentParser:
     shutdown.add_argument("--kubeconfig", type=Path, required=True)
     shutdown.add_argument("--module", action="append", required=True, help="Module ID; repeat for a group shutdown")
     shutdown.add_argument("--execute", action="store_true", help="Explicitly permit writes")
+    shutdown.add_argument("--allow-platform-dependents", action="store_true",
+                          help="Proceed although live HelmReleases outside the selection depend on a removed release")
     return command
 
 
@@ -66,7 +68,8 @@ def main() -> int:
         elif arguments.command == "disable":
             from .lifecycle import disable_modules
             output = disable_modules(arguments.catalog, load_profile(arguments.profile), arguments.kubeconfig,
-                                     arguments.module, execute=arguments.execute)
+                                     arguments.module, execute=arguments.execute,
+                                     allow_platform_dependents=arguments.allow_platform_dependents)
         elif arguments.command == "plan":
             profile = load_profile(arguments.profile)
             observed = (
