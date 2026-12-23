@@ -18,9 +18,11 @@
   },
   "verification": "Create a disposable ScaledObject, observe a zero-to-positive replica transition, consume the trigger, and observe scale down.",
   "statusProbe": {
-    "kind": "package",
-    "name": "cozystack.keda",
-    "condition": "Ready"
+    "resources": [
+      {"kind": "package", "name": "cozystack.keda", "condition": "Ready"},
+      {"kind": "helm-release", "namespace": "cozy-keda", "name": "keda", "condition": "Ready"},
+      {"kind": "deployment", "namespace": "cozy-keda", "name": "keda-operator", "condition": "Available"}
+    ]
   },
   "disableMode": "destructive-uninstall",
   "testTier": "runtime"

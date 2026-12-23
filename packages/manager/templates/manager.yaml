@@ -80,6 +80,12 @@ spec:
               readOnly: true
             - name: cache
               mountPath: /tmp
+            {{- if .Values.manager.profileData }}
+            - name: profile
+              mountPath: {{ printf "/app/profiles/%s.json" .Values.manager.profile | quote }}
+              subPath: profile.json
+              readOnly: true
+            {{- end }}
         {{- if .Values.auth.proxy.enabled }}
         - name: oauth2-proxy
           image: {{ .Values.auth.proxy.image | quote }}
@@ -161,6 +167,11 @@ spec:
             name: cozy-modules-in-cluster-config
         - name: cache
           emptyDir: {}
+        {{- if .Values.manager.profileData }}
+        - name: profile
+          configMap:
+            name: cozy-modules-profile
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service

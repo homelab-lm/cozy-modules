@@ -22,7 +22,7 @@
     "gateway": {"tenant": {"namespace": "<required:tenant namespace>", "name": "<required:tenant name>"}, "gatewayClass": "<required:GatewayClass>", "attachedNamespaces": null},
     "hubble": {"clusterDomain": "<required:cluster domain>", "metrics": null, "privacyReview": "<required:privacy decision>"},
     "keycloak": {"oidc": {"issuer": "<required:HTTPS issuer>", "realm": "<required:realm>", "clientId": "<required:client id>", "keycloakInternalUrl": "<required:verified Keycloak internal URL>", "emergencyAccessRef": "<required:private recovery runbook>"}},
-    "opentelemetry": {"rootMonitoring": {"namespace": "<required:root Monitoring namespace>", "name": "<required:root Monitoring name>"}, "storage": {"className": "<required:storage class>", "size": "<required:quantity>"}, "samplingPercentage": null, "childTenant": {"namespace": "<required:child namespace>", "name": "<required:child tenant>"}},
+    "opentelemetry": {"rootMonitoring": {"namespace": "<required:root Monitoring namespace>", "name": "<required:root Monitoring name>"}, "storage": {"className": "<required:storage class>", "size": "<required:quantity>", "mode": "<required:cluster>", "retentionPeriod": "<required:duration>"}, "samplingPercentage": null, "childTenant": {"namespace": "<required:child namespace>", "name": "<required:child tenant>"}},
     "keda": {"testNamespace": "<required:isolated test namespace>", "triggerKind": "<required:trigger kind>"},
     "knative": {"namespace": "<required:adopted namespace>", "ingressClass": "<required:ingress class>"},
     "kserve": {"namespace": "<required:adopted namespace>", "runtime": "<required:ServingRuntime>", "executionMode": "Standard"},

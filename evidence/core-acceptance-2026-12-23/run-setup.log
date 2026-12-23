@@ -1,0 +1,33 @@
+[01:12:01Z] lab term inicial=945
+[01:12:01Z] rollback a core-base, arreglo de arranque de 9201 y encendido
+  Logical volume "vm-9203-disk-0" successfully removed.
+  Logical volume "vm-9203-disk-0" created.
+  Logical volume pve/vm-9203-disk-0 changed.
+update VM 9201: -boot order=scsi0;ide2
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+status: running
+status: running
+boot: order=scsi0;ide2
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+status: running
+[01:14:17Z] base arriba: 3 nodos Ready
+    run(k+['apply','-f','-'],body=doc); print(f'Prepared Secret {ns}/{name}',flush=True)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lomelidev/Datacenter/operaciones/cozy-modules-cleanroom-retry/prepare-secrets.py", line 7, in run
+    if check and r.returncode: raise RuntimeError(f'{args[0]} {args[1:3]} failed: {r.stderr[-400:]}')
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: kubectl ['--kubeconfig', '/Users/lomelidev/Datacenter/operaciones/cozy-modules-cleanroom-retry/talos/kubeconfig'] failed: Resource=secrets", GroupVersionKind: "/v1, Kind=Secret"
+Name: "cozy-modules-ghcr", Namespace: "cozy-modules-system"
+for: "STDIN": error when patching "STDIN": Internal error occurred: failed calling webhook "lineage.cozystack.io": failed to call webhook: Post "https://lineage-controller-webhook.cozy-system.svc:443/mutate-lineage?timeout=10s": dial tcp 10.106.199.230:443: connect: no route to host
+
+[01:14:19Z] prepare-secrets rc=1
+[01:17:02Z] vigilante: lab term=945 (+0)
+Base 92/98 HelmReleases Ready, storage pools 3/3, tenant TLS True
+Base 94/98 HelmReleases Ready, storage pools 3/3, tenant TLS True
+Base 98/98 HelmReleases Ready, storage pools 3/3, tenant TLS True
+Foundation ready
+[01:19:47Z] prepare-base rc=0
+[01:19:47Z] CA en el cluster=759b184c714a86fa ca-v2=588933dfc9fb2d44
+[01:19:47Z] ABORT: el Secret cleanroom-ca no quedo con la CA v2
+JOB DONE rc=3

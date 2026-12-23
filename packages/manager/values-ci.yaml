@@ -1,11 +1,27 @@
 manager:
   image: example.invalid/cozy-modules-manager@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   dashboardURL: https://dashboard.example.invalid
+  profileData:
+    id: ci
+    modules: {}
+    configuration: {}
+    delivery:
+      manager: {}
 auth:
+  bootstrapUser:
+    enabled: true
+    username: manager-ci
+    firstName: Manager
+    lastName: CI
+    email: manager-ci@example.invalid
+    passwordSecretName: manager-ci-password
   proxy:
     image: example.invalid/oauth2-proxy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     issuerURL: https://keycloak.example.invalid/realms/cozy
     redirectURL: https://modules.example.invalid/oauth2/callback
+  emergency:
+    enabled: true
+    existingSecret: manager-ci-emergency
 ingress:
   host: modules.example.invalid
   tlsSecretName: modules-tls

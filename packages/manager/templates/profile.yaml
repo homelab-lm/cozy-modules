@@ -1,0 +1,9 @@
+{{- if .Values.manager.profileData }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cozy-modules-profile
+data:
+  profile.json: |-
+{{ .Values.manager.profileData | toPrettyJson | nindent 4 }}
+{{- end }}

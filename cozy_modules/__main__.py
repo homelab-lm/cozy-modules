@@ -12,7 +12,7 @@ from .reconcile import plan_recipe_drift
 
 
 def parser() -> argparse.ArgumentParser:
-    command = argparse.ArgumentParser(description="Plan Cozy Modules changes without applying them.")
+    command = argparse.ArgumentParser(description="Plan or explicitly apply Cozy Modules changes.")
     command.add_argument("--catalog", default=".", type=Path, help="Catalog root")
     subcommands = command.add_subparsers(dest="command", required=True)
     validate = subcommands.add_parser("validate", help="Validate module metadata and an optional profile")
@@ -32,6 +32,19 @@ def parser() -> argparse.ArgumentParser:
     source.add_argument("--snapshot", type=Path)
     source.add_argument("--live", action="store_true", help="Read declared non-secret Kubernetes probes")
     status.add_argument("--kubeconfig", type=Path, help="Optional kubeconfig for --live")
+    for name in ("preflight", "apply"):
+        action = subcommands.add_parser(name, help="Validate prerequisites" if name == "preflight" else "Apply native recipes and install the manager")
+        action.add_argument("--catalog", type=Path, default=argparse.SUPPRESS)
+        action.add_argument("--profile", type=Path, required=True)
+        action.add_argument("--kubeconfig", type=Path, required=True)
+        if name == "apply":
+            action.add_argument("--execute", action="store_true", help="Explicitly permit writes; default is server dry-run")
+    shutdown = subcommands.add_parser("disable", help="Disable reviewed modules; dry-run unless --execute is specified")
+    shutdown.add_argument("--catalog", type=Path, default=argparse.SUPPRESS)
+    shutdown.add_argument("--profile", type=Path, required=True)
+    shutdown.add_argument("--kubeconfig", type=Path, required=True)
+    shutdown.add_argument("--module", action="append", required=True, help="Module ID; repeat for a group shutdown")
+    shutdown.add_argument("--execute", action="store_true", help="Explicitly permit writes")
     return command
 
 
@@ -41,6 +54,19 @@ def main() -> int:
         modules = validate_catalog(arguments.catalog, getattr(arguments, "profile", None))
         if arguments.command == "validate":
             output = {"valid": True, "modules": sorted(modules)}
+        elif arguments.command in {"preflight", "apply"}:
+            from .deployment import assert_cluster
+            from .preflight import preflight
+            from .run_apply import run_apply
+            if arguments.command == "preflight":
+                assert_cluster(load_profile(arguments.profile), arguments.kubeconfig)
+                output = preflight(arguments.catalog, arguments.profile, kubeconfig=arguments.kubeconfig)
+            else:
+                output = run_apply(arguments.catalog, arguments.profile, arguments.kubeconfig, execute=arguments.execute)
+        elif arguments.command == "disable":
+            from .lifecycle import disable_modules
+            output = disable_modules(arguments.catalog, load_profile(arguments.profile), arguments.kubeconfig,
+                                     arguments.module, execute=arguments.execute)
         elif arguments.command == "plan":
             profile = load_profile(arguments.profile)
             observed = (
@@ -81,11 +107,11 @@ def main() -> int:
                 else kubectl_status(modules, arguments.kubeconfig)
             )
             output = {"live": bool(arguments.live), "modules": status_report(modules, snapshot)}
-    except CatalogError as error:
+    except (CatalogError, RuntimeError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 2
     print(json.dumps(output, indent=2, sort_keys=True))
-    return 0
+    return 0 if output.get("success", True) else 1
 
 
 if __name__ == "__main__":

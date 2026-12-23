@@ -56,6 +56,35 @@ class RecipeTests(unittest.TestCase):
         self.assertNotIn("data", template)
         self.assertFalse(any(key.endswith("From") for key in _keys(template)))
 
+    def test_opentelemetry_renders_complete_cluster_trace_storage(self) -> None:
+        profile = deepcopy(self.laboratory)
+        profile["configuration"]["opentelemetry"]["childTenant"] = {
+            "namespace": "tenant-tracing",
+            "name": "tracing",
+            "create": False,
+        }
+        rendered = render_recipe(ROOT, "opentelemetry", profile)
+        monitoring = next(operation for operation in rendered["operations"] if operation["kind"] == "monitoring-merge-patch")
+        storage = monitoring["mergePatch"]["spec"]["tracingStorages"]
+        self.assertEqual(storage, [{
+            "name": "generic",
+            "mode": "cluster",
+            "retentionPeriod": "14d",
+            "storage": "5Gi",
+            "storageClassName": "replicated",
+        }])
+        self.assertNotIn("size", storage[0])
+
+    def test_opentelemetry_root_only_profile_omits_child_tenant_operations(self) -> None:
+        profile = deepcopy(self.laboratory)
+        profile["modules"]["opentelemetry"]["desired"] = "enabled"
+        profile["configuration"]["opentelemetry"].pop("childTenant", None)
+
+        rendered = render_recipe(ROOT, "opentelemetry", profile)
+
+        self.assertEqual(rendered["state"], "ready")
+        self.assertEqual([operation["kind"] for operation in rendered["operations"]], ["monitoring-merge-patch"])
+
     def test_environment_owned_inputs_block_without_rendering_operations(self) -> None:
         for module_id in ("nfs-csi", "opentelemetry"):
             with self.subTest(module_id=module_id):
