@@ -1,0 +1,79 @@
+{
+  "labTermEnd": 950,
+  "labTermStart": 947,
+  "purpose": "independent post-disable check after a cold boot of the cleanroom cluster",
+  "result": "aborted-lab-term",
+  "samples": [
+    {
+      "at": "2026-12-23T06:55:51Z",
+      "hrReady": 108,
+      "hrTotal": 109,
+      "labTerm": 947,
+      "nodesReady": 1,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T06:56:22Z",
+      "hrReady": 13,
+      "hrTotal": 109,
+      "labTerm": 947,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": false,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T06:56:53Z",
+      "hrReady": 14,
+      "hrTotal": 109,
+      "labTerm": 947,
+      "nodesReady": 2,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T06:57:27Z",
+      "hrReady": 8,
+      "hrTotal": 109,
+      "labTerm": 948,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    },
+    {
+      "at": "2026-12-23T06:57:58Z",
+      "hrReady": 9,
+      "hrTotal": 109,
+      "labTerm": 948,
+      "nodesReady": 3,
+      "packagesPresent": [],
+      "platform": {
+        "generation": 8,
+        "observedGeneration": 8,
+        "ready": true,
+        "revision": 8
+      }
+    }
+  ],
+  "startedAt": "2026-12-23T06:54:11Z"
+}
