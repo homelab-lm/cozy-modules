@@ -55,6 +55,19 @@ class CleanroomVMControlTests(unittest.TestCase):
                             for item in shutdowns))
         self.assertEqual(len(stops), 3)
 
+    @patch("cleanroom_vm_control.subprocess.run")
+    def test_stop_tolerates_talos_timeouts_when_the_vms_are_already_off(self, run):
+        import subprocess
+
+        def answer(args, **_kwargs):
+            if args[0] == "talosctl":
+                raise subprocess.TimeoutExpired(args, 20)
+            return type("Result", (), {"returncode": 0, "stdout": "status: stopped"})()
+
+        run.side_effect = answer
+        control.stop_test_vms(Path("/private/talosconfig"))
+        self.assertEqual(len([item for item in run.call_args_list if item.args[0][0] == "talosctl"]), 3)
+
     @patch("cleanroom_vm_control.run")
     def test_does_not_force_stop_when_talos_shutdown_succeeds(self, run):
         ok = type("Result", (), {"returncode": 0, "stdout": ""})()

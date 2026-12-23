@@ -11,7 +11,13 @@ BOOT_ORDER = "scsi0;ide2"
 
 
 def run(args: list[str], timeout: int = 30, check: bool = True) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # A VM that is already off never answers talosctl; that must not abort a stop or rollback.
+        if check:
+            raise RuntimeError(f"{args[0]} timed out after {timeout} seconds; command output omitted") from None
+        return subprocess.CompletedProcess(args, 124, "", "")
     if check and result.returncode:
         raise RuntimeError(f"{args[0]} failed (exit {result.returncode}); command output omitted")
     return result
