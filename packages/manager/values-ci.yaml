@@ -19,6 +19,9 @@ auth:
     image: example.invalid/oauth2-proxy@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     issuerURL: https://keycloak.example.invalid/realms/cozy
     redirectURL: https://modules.example.invalid/oauth2/callback
+  emergency:
+    enabled: true
+    existingSecret: manager-ci-emergency
 ingress:
   host: modules.example.invalid
   tlsSecretName: modules-tls
