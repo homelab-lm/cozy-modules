@@ -1,0 +1,16 @@
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: cleanroom
+  namespace: cozy-metallb
+spec:
+  addresses: [10.0.91.154-10.0.91.156]
+  autoAssign: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: cleanroom
+  namespace: cozy-metallb
+spec:
+  ipAddressPools: [cleanroom]

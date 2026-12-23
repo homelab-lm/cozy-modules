@@ -1,0 +1,18 @@
+[01:19:49Z] fase 2: el primer job termino; lab term=945
+[01:20:04Z] prepare-secrets OK tras 0 reintentos: 9 Secrets
+╰───────────────────────────╯
+
+Foundation ready
+[01:20:07Z] prepare-base rc=0
+[01:20:07Z] CA en el cluster=588933dfc9fb2d44 ca-v2=588933dfc9fb2d44
+[01:20:07Z] HelmReleases: 98/98 Ready PVCs: 0
+[01:20:07Z] preflight
+[01:20:10Z] preflight rc=0
+[01:20:10Z] apply --execute (unos 28 min)
+[01:24:50Z] vigilante: lab term=945 (+0)
+[01:29:50Z] vigilante: lab term=945 (+0)
+[01:34:51Z] vigilante: lab term=945 (+0)
+[01:39:51Z] vigilante: lab term=945 (+0)
+[01:42:42Z] apply rc=0
+[01:42:42Z] FIN lab term=945 (inicial 945)
+JOB DONE rc=0

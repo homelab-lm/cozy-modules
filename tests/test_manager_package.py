@@ -36,6 +36,12 @@ class ManagerPackageTests(unittest.TestCase):
         self.assertIn("ghcr.io/homelab-lm/cozy-modules-manager@sha256:", values)
         self.assertNotIn("cozy-vlab-dell", values)
 
+    def test_emergency_manager_is_disabled_by_default(self):
+        values = (ROOT / "packages/manager/values.yaml").read_text()
+        template = (ROOT / "packages/manager/templates/emergency.yaml").read_text()
+        self.assertIn("emergency:\n    enabled: false", values)
+        self.assertIn("{{- if .Values.auth.emergency.enabled }}", template)
+
     def test_delivery_profile_does_not_pin_a_laboratory_node(self):
         profile = (ROOT / "profiles/delivery/manager-laboratory.json").read_text()
         self.assertIn('"nodeSelector": {}', profile)

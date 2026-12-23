@@ -210,7 +210,7 @@
         ]
       },
       "emergency": {
-        "enabled": true,
+        "enabled": false,
         "existingSecret": "cozy-modules-emergency"
       },
       "bootstrapUser": {

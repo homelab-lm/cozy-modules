@@ -39,7 +39,7 @@ auth:
     selector:
       app.kubernetes.io/name: oauth2-proxy
   emergency:
-    enabled: true
+    enabled: false
     existingSecret: cozy-modules-emergency
     passwordKey: password
 ingress:

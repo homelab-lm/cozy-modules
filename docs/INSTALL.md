@@ -1,0 +1,40 @@
+# Install Cozy Modules on a new cluster
+
+## Requirements
+
+- A fresh, supported Cozystack 1.8.0 cluster and a working `kubectl` context.
+- Python 3.11+, Helm, `kubectl`, `talosctl`, OpenSSL, and SSH aliases for the three test VMs and the DHCP lease reader.
+- Private bootstrap inputs outside this repository in `$COZY_CLEANROOM_SECRETS_DIR`: `talos/{talosconfig,kubeconfig,node1.private.yaml,node2.private.yaml,node3.private.yaml}` and `pki/{ghcr-read.private,ca-v2.crt,wildcard-v2.crt,wildcard.key}`. Keep this directory mode `0700`; private files should be `0600`. Never add it to Git.
+
+## Prepare and apply
+
+1. Rebuild the isolated Talos and Cozystack base from its protected snapshot with `python3 scripts/cleanroom/bootstrap.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR" --execute --reset-existing`. It checks VM identity and rollback snapshots before wiping only test VM disks 9201–9203, then verifies boot order `scsi0;ide2`.
+2. Wait for platform prerequisites with `python3 scripts/cleanroom/prepare-base.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR"`.
+3. Power off, snapshot, and restart only the test VMs: `python3 scripts/cleanroom/snapshot-base.py --name core-replica-YYYYMMDD --execute`.
+4. Prepare Secret inputs with `python3 scripts/cleanroom/prepare-secrets.py --secrets-dir "$COZY_CLEANROOM_SECRETS_DIR"`. It server-side dry-runs Secret admission and waits for the lineage webhook before writing. It accepts only v2 CA and wildcard certificates with AKI/SKI and verifies the chain and matching private key.
+5. Run `python3 -m cozy_modules preflight --profile profiles/acceptance/core.json --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig"`.
+6. Run `scripts/apply --profile profiles/acceptance/core.json --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig" --execute`. Review `verification.json`; success requires every selected module Ready and manager OIDC login HTTP 200.
+
+## Disable reviewed modules
+
+Dry-run is the default. For an approved group, repeat `--module` once per module:
+
+```sh
+python3 -m cozy_modules disable --profile profiles/acceptance/core.json \
+  --kubeconfig "$COZY_CLEANROOM_SECRETS_DIR/talos/kubeconfig" \
+  --module keda --module nfs-csi --module velero --module hubble \
+  --module gateway --module opentelemetry
+```
+
+Inspect the reverse-dependency report, then add `--execute` to permit changes. Execution waits for owned workloads and HelmReleases to disappear and fails if module PVCs remain. A healthy module outside the requested shutdown set blocks removal of a dependency it still uses.
+
+In the core acceptance profile, keep ingress enabled while SeaweedFS remains enabled; SeaweedFS depends on ingress. Disable ingress only after its active dependents have been retired.
+
+## Known limits
+
+- ComputePlane and child-tenant Monitoring are untested. The acceptance profile enables OpenTelemetry on root Monitoring only.
+- GPU cleanup is disabled. The production profile is not populated.
+- Shutdown of etcd, SeaweedFS, Monitoring, and Keycloak is refused because their data requires a manual retention and recovery plan. Other persistent data also requires manual review before shutdown.
+- NFS CSI, Velero, Gateway, and Keycloak can report adjunct manifest or external-runbook operations as skipped while their native module readiness is Ready; those operations are not claimed as applied by `apply`.
+- Cleanroom preparation depends on a private external input directory and the documented SSH aliases. Do not use these scripts against `cozy-vlab-dell`.
+- If acceptance fails, run `scripts/cleanroom/rollback-base.py --name <snapshot> --execute` to restore only the test VMs before retrying.
