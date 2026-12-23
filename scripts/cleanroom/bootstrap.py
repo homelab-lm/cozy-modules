@@ -96,7 +96,9 @@ def wait_existing_talos(talosconfig: Path) -> None:
     for index, node in missing:
         vmid = {1: 9201, 2: 9202, 3: 9203}[index]
         host = next(name for name, vmids in VM_HOSTS.items() if vmid in vmids)
+        print(f"Talos API at {node} stayed unreachable; restarting only test VM {vmid}.", flush=True)
         restart_unreachable_test_vm(talosconfig, host, vmid, node)
+        print(f"Test VM {vmid} restarted; waiting for its Talos API.", flush=True)
     wait_for(lambda: all(node_ready(node) for node in NODES), 600, "Talos API on all three base nodes")
 
 
